@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Snippet: guess the song from a few seconds</title>
+  <meta name="description" content="Pick a genre, play a second or two of each song, and see how little your friends need to guess it.">
+  <link rel="canonical" href="https://mco.dev/snippet/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Snippet">
+  <meta property="og:title" content="Snippet: guess the song from a few seconds">
+  <meta property="og:description" content="Pick a genre, play a second or two of each song, and see how little your friends need to guess it.">
+  <meta property="og:url" content="https://mco.dev/snippet/">
+  <meta property="og:image" content="https://mco.dev/snippet/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Snippet: Name the song from its first second or two.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="color-scheme" content="light">
+  <script>
+    try { document.querySelector('meta[name="color-scheme"]').content = JSON.parse(localStorage.getItem('snippet:scheme')) ?? 'light'; } catch {}
+  </script>
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div>
+      <a class="brand" href="./"><img src="./icon.svg" alt="" width="34" height="34">Snippet</a><span class="proto">Prototype</span>
+      <p class="credit">Made with ❤️ by <a href="https://mco.dev/about">Marc</a> · <a href="https://mco.dev/apps/">All apps</a> · <a href="https://mco.dev/privacy/#snippet">Privacy</a></p>
+    </div>
+    <label class="scheme">Appearance
+      <select id="scheme"><option value="light">Light</option><option value="dark">Dark</option><option value="light dark">System</option></select>
+    </label>
+  </header>
+
+  <main>
+    <section id="setup" aria-labelledby="setup-title">
+      <h1 id="setup-title" tabindex="-1">How little of a song do they need?</h1>
+      <p class="lede">Play the first second or two of a song. If nobody can name it, play a little more. You’re the host, so keep this screen to yourself: it shows the answers.</p>
+
+      <form id="setup-form" novalidate>
+        <div class="field">
+          <label for="genre-search">Genre</label>
+          <input id="genre-search" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" aria-describedby="genre-error" placeholder="Search, such as 80s or jazz">
+          <fieldset class="genres"><legend class="visually-hidden">Choose a genre</legend><div id="genres"></div></fieldset>
+          <div id="no-genre" hidden>
+            <p>There’s no <b id="no-genre-name"></b> list yet. Find a playlist on YouTube, copy its link, and add it here.</p>
+            <a id="find-playlist" class="btn" target="_blank" rel="noopener">Find playlists on YouTube</a>
+            <button type="button" class="btn" id="add-missing">Add its link</button>
+          </div>
+          <p class="error" id="genre-error" role="alert"></p>
+          <button type="button" class="link" id="add-genre">Add a genre</button>
+        </div>
+
+        <div class="numbers">
+          <div class="field"><label for="count">Number of songs</label><input id="count" name="count" type="number" inputmode="numeric" min="1" max="50" step="1" required></div>
+          <div class="field"><label for="seconds">Seconds to start with</label><input id="seconds" name="seconds" type="number" inputmode="decimal" min="0.5" max="60" step="0.5" required></div>
+          <div class="field"><label for="more">Seconds to add each time</label><input id="more" name="more" type="number" inputmode="decimal" min="0.5" max="30" step="0.5" required></div>
+        </div>
+        <button type="submit" class="btn primary big">Start the game</button>
+      </form>
+    </section>
+
+    <section id="game" aria-labelledby="game-title" hidden>
+      <div class="game-head">
+        <h1 id="game-title" tabindex="-1">Song 1 of 10</h1>
+        <button type="button" class="link" id="end">End game</button>
+      </div>
+      <div class="desk">
+        <div class="screen">
+          <div class="video"><div id="video"></div></div>
+          <p class="answer"><span class="only-you">Only you should see this</span><b id="answer-title"></b><span id="answer-artist"></span></p>
+        </div>
+
+        <div class="controls">
+          <div class="tape" id="tape" aria-hidden="true"><div class="cut"><i id="head"></i></div></div>
+          <p class="length" id="length" aria-live="polite"></p>
+
+          <div id="guessing">
+            <button type="button" class="btn primary big" id="play">Play</button>
+            <div class="pair">
+              <button type="button" class="btn" id="play-more"></button>
+              <button type="button" class="btn" id="less"></button>
+            </div>
+            <div class="pair verdict">
+              <button type="button" class="btn good" id="got">They got it</button>
+              <button type="button" class="btn" id="gave-up">They gave up</button>
+            </div>
+            <details>
+              <summary>Fix this song</summary>
+              <p>Some videos open with talking or silence. Move the start to where the music begins; Snippet remembers it.</p>
+              <div class="start">
+                <button type="button" class="btn small" data-move="-5" aria-label="Start 5 seconds earlier">−5</button>
+                <button type="button" class="btn small" data-move="-1" aria-label="Start 1 second earlier">−1</button>
+                <output id="start-at" aria-label="The snippet starts at"></output>
+                <button type="button" class="btn small" data-move="1" aria-label="Start 1 second later">+1</button>
+                <button type="button" class="btn small" data-move="5" aria-label="Start 5 seconds later">+5</button>
+              </div>
+              <button type="button" class="btn small" id="swap">Swap for another song</button>
+            </details>
+          </div>
+
+          <div id="done" hidden>
+            <p id="verdict"></p>
+            <button type="button" class="btn primary big" id="next">Next song</button>
+            <button type="button" class="btn" id="play-on">Play the song</button>
+          </div>
+        </div>
+      </div>
+      <p id="status" role="status"></p>
+    </section>
+
+    <section id="results" aria-labelledby="results-title" hidden>
+      <h1 id="results-title" tabindex="-1"></h1>
+      <p class="lede" id="results-lede"></p>
+      <ol id="results-list"></ol>
+      <button type="button" class="btn primary big" id="again">New game</button>
+    </section>
+  </main>
+
+  <dialog id="genre-dialog" aria-labelledby="genre-dialog-title">
+    <form id="genre-form" novalidate>
+      <h2 id="genre-dialog-title">Add a genre</h2>
+      <div class="field"><label for="new-name">Name</label><input id="new-name" autocomplete="off" maxlength="40"></div>
+      <div class="field"><label for="new-links">YouTube links</label>
+        <textarea id="new-links" rows="5" spellcheck="false" autocapitalize="none" aria-describedby="links-help genre-form-error"></textarea>
+        <p class="help" id="links-help">One playlist link, or song links one per line. Playlists must be public or unlisted.</p></div>
+      <p class="error" id="genre-form-error" role="alert"></p>
+      <div class="pair"><button type="submit" class="btn primary">Save genre</button><button type="button" class="btn" id="genre-cancel">Cancel</button></div>
+    </form>
+  </dialog>
+
+  <footer>© 2026 Marc Cohen · Songs play from YouTube, which may show ads. <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube terms</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google privacy policy</a></footer>
+</body>
+</html>

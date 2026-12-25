@@ -1,0 +1,111 @@
+// The YouTube player, and playing just the first few seconds of a song with it.
+// YouTube's rules: the player must stay visible, at least 200x200, with nothing drawn over it.
+
+let api = null;
+function loadApi() {
+  api ??= new Promise((resolve, reject) => {
+    window.onYouTubeIframeAPIReady = () => resolve(window.YT);
+    const script = document.createElement('script');
+    script.src = 'https://www.youtube.com/iframe_api';
+    script.onerror = () => { api = null; script.remove(); reject(new Error('Couldn’t reach YouTube. Check your connection and try again.')); };
+    document.head.append(script);
+  });
+  return api;
+}
+
+const PLAYING = 1, PAUSED = 2, CUED = 5;
+
+export class SnippetPlayer {
+  #yt; #timer = null; #waiting = null;
+
+  /** @param on { error(code), progress(seconds), stopped() } */
+  constructor(on) { this.on = on; }
+
+  async open(element) {
+    if (this.#yt) return;
+    const YT = await loadApi();
+    this.#yt = await new Promise((resolve, reject) => {
+      const slow = setTimeout(() => reject(new Error('YouTube’s player didn’t start. An ad or privacy blocker may be stopping it.')), 20000);
+      const player = new YT.Player(element, {
+        width: '100%', height: '100%',
+        playerVars: { playsinline: 1, rel: 0, origin: location.origin },
+        events: {
+          onReady: () => { clearTimeout(slow); resolve(player); },
+          onStateChange: ({ data }) => this.#changed(data),
+          onError: ({ data }) => {
+            this.#clear();
+            if (this.#waiting) this.#waiting.reject(new Error('YouTube couldn’t open that playlist. It needs to be public or unlisted.'));
+            else this.on.error(data);
+          },
+        },
+      });
+    });
+  }
+
+  /** The ids of the videos in a public or unlisted playlist. */
+  async playlist(list) {
+    try {
+      await new Promise((resolve, reject) => {
+        const slow = setTimeout(() => reject(new Error('YouTube didn’t send that playlist. It needs to be public or unlisted.')), 12000);
+        this.#waiting = { resolve: () => { clearTimeout(slow); resolve(); }, reject: (err) => { clearTimeout(slow); reject(err); } };
+        this.#yt.cuePlaylist({ listType: 'playlist', list });
+      });
+      return [...new Set(this.#yt.getPlaylist() ?? [])];
+    } finally { this.#waiting = null; }
+  }
+
+  cue(id, start) { this.#clear(); this.#yt.cueVideoById({ videoId: id, startSeconds: start }); }
+
+  /** Play from `start` for `seconds`, then stop. */
+  snippet(start, seconds) {
+    this.#clear();
+    const yt = this.#yt;
+    let from = null; // when the song itself began, once the player's clock is seen to move
+    let last = null;
+    yt.seekTo(start, true);
+    yt.playVideo();
+    this.#timer = setInterval(() => {
+      const at = yt.getCurrentTime();
+      const playing = yt.getPlayerState() === PLAYING;
+      if (!playing) {
+        // Loading or an ad: hold the count where it is.
+        if (from !== null) { last = performance.now() - from; from = null; }
+        return;
+      }
+      if (from === null) {
+        if (last !== null) from = performance.now() - last;
+        else if (at > start && at < start + seconds + 3) from = performance.now() - (at - start) * 1000;
+        else return;
+      }
+      const played = (performance.now() - from) / 1000;
+      this.on.progress(Math.min(played, seconds));
+      if (played >= seconds) { this.stop(); }
+    }, 20);
+  }
+
+  /** Play on from the start of the snippet, with no stop. */
+  playOn(start) { this.#clear(); this.#yt.seekTo(start, true); this.#yt.playVideo(); }
+
+  stop() {
+    const was = this.#timer !== null;
+    this.#clear();
+    this.#yt?.pauseVideo();
+    if (was) this.on.stopped();
+  }
+
+  #clear() { clearInterval(this.#timer); this.#timer = null; }
+
+  #changed(state) {
+    if (state === CUED) this.#waiting?.resolve();
+    // The host pressed pause on the video itself.
+    if (state === PAUSED && this.#timer !== null) { this.#clear(); this.on.stopped(); }
+  }
+}
+
+/** A song's title and channel, for songs the host added. */
+export async function lookUp(id) {
+  const res = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`);
+  if (!res.ok) throw new Error('not available');
+  const { title, author_name: artist } = await res.json();
+  return { title, artist: artist.replace(/VEVO$| - Topic$/, '') };
+}
