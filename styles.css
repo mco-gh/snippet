@@ -50,6 +50,9 @@ textarea { resize: vertical; }
 .genre input { inline-size: 1.1rem; block-size: 1.1rem; min-block-size: 0; margin: 0; accent-color: light-dark(#17302d, #ffd23f); }
 .genre:has(:checked) { border-color: var(--primary); box-shadow: inset 0 0 0 1.5px var(--primary); }
 .genre button { border: 0; border-inline-start: 1px solid var(--line); background: none; min-inline-size: 44px; cursor: pointer; }
+#find { margin-block-start: .6rem; overflow-wrap: anywhere; }
+#find-status { font-weight: 600; margin-block-start: .5rem; }
+#find-status:empty { display: none; }
 #no-genre { margin-block: .8rem; }
 #no-genre p { margin-block-end: .7rem; }
 

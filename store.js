@@ -1,4 +1,5 @@
-// What's kept in this browser: the host's settings, their own genres, and where each song starts.
+// What's kept in this browser: the host's settings, the genres they added from a playlist,
+// and where each song starts. Genres found by searching aren't kept.
 
 const KEY = 'snippet:';
 

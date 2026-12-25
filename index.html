@@ -43,15 +43,17 @@
       <form id="setup-form" novalidate>
         <div class="field">
           <label for="genre-search">Genre</label>
-          <input id="genre-search" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" aria-describedby="genre-error" placeholder="Search, such as 80s or jazz">
+          <input id="genre-search" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" aria-describedby="genre-error" maxlength="60" placeholder="Search, such as 80s, bossa nova or movie themes">
+          <button type="button" class="btn" id="find" hidden></button>
+          <p id="find-status" role="status"></p>
           <fieldset class="genres"><legend class="visually-hidden">Choose a genre</legend><div id="genres"></div></fieldset>
           <div id="no-genre" hidden>
-            <p>There’s no <b id="no-genre-name"></b> list yet. Find a playlist on YouTube, copy its link, and add it here.</p>
+            <p>You can still use a playlist: find one on YouTube, copy its link, and add it here.</p>
             <a id="find-playlist" class="btn" target="_blank" rel="noopener">Find playlists on YouTube</a>
             <button type="button" class="btn" id="add-missing">Add its link</button>
           </div>
           <p class="error" id="genre-error" role="alert"></p>
-          <button type="button" class="link" id="add-genre">Add a genre</button>
+          <button type="button" class="link" id="add-genre">Add a genre from your own playlist</button>
         </div>
 
         <div class="numbers">

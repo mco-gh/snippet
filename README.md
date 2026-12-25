@@ -9,7 +9,7 @@ Live at <https://mco.dev/snippet/>.
 Static files, no build step. To run it here: `python3 -m http.server 4174`, then open <http://localhost:4174/>.
 The link-preview image is rendered from `build/og/card.html` with `bash build/og/render.sh`.
 
-- `songs.js` the starter genres
+- `songs.js` the built-in genres
 - `player.js` the YouTube player, and stopping it after a few seconds
 - `store.js` what's saved in the browser, and reading pasted links
 - `app.js` the three screens: set up, play, results
@@ -17,6 +17,16 @@ The link-preview image is rendered from `build/og/card.html` with `bash build/og
 Why YouTube: Spotify's developer policy bans games, and Apple's and Deezer's terms have similar limits.
 YouTube's rules say the video can't be hidden or covered, and it shows the title, so the
 game screen is for the host only. YouTube may show ads.
+
+## Searching for a genre
+
+Keywords that aren't a built-in genre go to `/api/songs`, a Netlify function in the
+[mco.dev repo](https://github.com/mco-gh/mco.dev/blob/master/netlify/functions/songs.mjs). It finds matching
+YouTube playlists and picks out the songs that can play on other sites. What it finds lasts until the page closes.
+It needs a YouTube Data API key; without one, the app asks for a playlist link instead.
+
+`node dev.mjs` runs the app with search on <http://localhost:4176/snippet/>, when this repo is checked out inside
+mco.dev and `YOUTUBE_API_KEY` is set.
 
 ## License
 

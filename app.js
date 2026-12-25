@@ -13,11 +13,12 @@ const shuffle = (list) => {
 const LONGEST = 120;
 
 let settings = { genre: '80s', count: 10, seconds: 1, more: 1, ...read('settings', {}) };
+let found = []; // genres found by searching: { name, songs }, gone when the page closes
 let mine = read('genres', []);   // the host's own: { name, playlist } or { name, videos }
 const starts = read('starts', {}); // video id -> where its music begins, in seconds
 
 // ───── Setting up ─────
-const allGenres = () => [...GENRES, ...mine];
+const allGenres = () => [...GENRES, ...mine, ...found];
 
 function show(id) {
   for (const s of ['setup', 'game', 'results']) $(s).hidden = s !== id;
@@ -26,10 +27,10 @@ function show(id) {
 }
 
 function drawGenres() {
-  const find = $('genre-search').value.trim().toLowerCase();
-  const found = allGenres().filter((g) => g.name.toLowerCase().includes(find));
-  if (found.length && !found.some((g) => g.name === settings.genre)) settings.genre = found[0].name;
-  $('genres').replaceChildren(...found.map((g) => {
+  const typed = keywords();
+  const shown = allGenres().filter((g) => g.name.toLowerCase().includes(typed.toLowerCase()));
+  if (shown.length && !shown.some((g) => g.name === settings.genre)) settings.genre = shown[0].name;
+  $('genres').replaceChildren(...shown.map((g) => {
     const box = document.createElement('div');
     box.className = 'genre';
     const label = document.createElement('label');
@@ -39,12 +40,13 @@ function drawGenres() {
     size.textContent = g.playlist ? 'playlist' : `${(g.songs ?? g.videos).length} songs`;
     label.append(radio, g.name, size);
     box.append(label);
-    if (mine.includes(g)) {
+    if (mine.includes(g) || found.includes(g)) {
       const remove = Object.assign(document.createElement('button'), { type: 'button', textContent: '✕' });
       remove.setAttribute('aria-label', `Remove ${g.name}`);
       remove.addEventListener('click', () => {
-        if (!confirm(`Remove ${g.name} from your genres?`)) return;
+        if (mine.includes(g) && !confirm(`Remove ${g.name} from your genres?`)) return;
         mine = mine.filter((x) => x !== g);
+        found = found.filter((x) => x !== g);
         write('genres', mine);
         drawGenres();
       });
@@ -52,10 +54,55 @@ function drawGenres() {
     }
     return box;
   }));
-  $('no-genre').hidden = found.length > 0;
-  $('no-genre-name').textContent = $('genre-search').value.trim();
-  $('find-playlist').href = `https://www.youtube.com/results?${new URLSearchParams({ search_query: `${find} songs playlist` })}`;
+  $('find').hidden = !typed || Boolean(named(typed));
+  $('find').textContent = `Find “${typed}” songs`;
+  $('no-genre').hidden = true;
+  $('genre-error').textContent = $('find-status').textContent = '';
+}
+
+const keywords = () => $('genre-search').value.trim().replace(/\s+/g, ' ');
+const named = (name) => allGenres().find((g) => g.name.toLowerCase() === name.toLowerCase());
+
+const WHY_NOT = {
+  429: 'Today’s searches are used up. They start again at midnight, Pacific time.',
+  503: 'Searching isn’t switched on yet.',
+};
+let searching = null;
+
+/** Look for songs that match the keywords, and choose them as the genre. True if there are any. */
+async function findGenre() {
+  const name = keywords();
+  searching?.abort();
+  const stop = searching = new AbortController();
+  $('no-genre').hidden = true;
   $('genre-error').textContent = '';
+  $('find-status').textContent = `Looking for “${name}” songs on YouTube…`;
+  let problem = '';
+  try {
+    const res = await fetch(`/api/songs?${new URLSearchParams({ q: name.toLowerCase() })}`, { signal: AbortSignal.any([stop.signal, AbortSignal.timeout(25000)]) });
+    if (!res.ok) problem = WHY_NOT[res.status] ?? 'The search didn’t work. Try again in a moment.';
+    else {
+      const { songs } = await res.json();
+      if (songs.length) found.push({ name, songs: songs.map((s) => [s.id, s.title, s.artist]) });
+      else problem = `No songs found for “${name}”. Try other words.`;
+    }
+  } catch {
+    problem = 'The search didn’t work. Check your connection and try again.';
+  }
+  if (searching !== stop) return false; // they've typed something else since
+  searching = null;
+  if (!problem) {
+    settings.genre = name;
+    $('genre-search').value = '';
+    drawGenres();
+    $('find-status').textContent = `Found ${found.at(-1).songs.length} “${name}” songs.`;
+    return true;
+  }
+  $('find-status').textContent = '';
+  $('genre-error').textContent = problem;
+  $('find-playlist').href = `https://www.youtube.com/results?${new URLSearchParams({ search_query: `${name} songs playlist` })}`;
+  $('no-genre').hidden = false;
+  return false;
 }
 
 function openGenreDialog(name = '') {
@@ -66,7 +113,13 @@ function openGenreDialog(name = '') {
   if (name) $('new-links').focus();
 }
 
-$('genre-search').addEventListener('input', drawGenres);
+$('genre-search').addEventListener('input', () => { searching?.abort(); searching = null; drawGenres(); });
+$('genre-search').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.isComposing) return;
+  e.preventDefault(); // Enter searches; it doesn't start the game
+  if (!$('find').hidden && !searching) findGenre();
+});
+$('find').addEventListener('click', () => { if (!searching) findGenre(); });
 $('add-genre').addEventListener('click', () => openGenreDialog());
 $('add-missing').addEventListener('click', () => openGenreDialog($('genre-search').value.trim()));
 $('genre-cancel').addEventListener('click', () => $('genre-dialog').close());
@@ -89,15 +142,12 @@ $('genre-form').addEventListener('submit', (e) => {
   $('genre-dialog').close();
 });
 
-$('setup-form').addEventListener('submit', (e) => {
+$('setup-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const genre = allGenres().find((g) => g.name === settings.genre);
-  if (!genre || !$('no-genre').hidden) {
-    $('genre-error').textContent = 'Choose a genre first.';
-    $('genre-search').focus();
-    return;
-  }
-  if (!e.target.reportValidity()) return;
+  if (searching || !e.target.reportValidity()) return;
+  // Keywords that match no genre here: find some songs, then start with those.
+  if (!$('genres').children.length && !(await findGenre())) return;
+  const genre = named(settings.genre);
   for (const k of ['count', 'seconds', 'more']) settings[k] = $(k).valueAsNumber;
   write('settings', settings);
   startGame(genre);
