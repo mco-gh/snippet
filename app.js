@@ -11,8 +11,9 @@ const shuffle = (list) => {
   return a;
 };
 const LONGEST = 120;
+const STEP = 1; // seconds added or taken off each time
 
-let settings = { genre: '80s', count: 10, seconds: 1, more: 1, ...read('settings', {}) };
+let settings = { genre: '80s', count: 10, seconds: 1, ...read('settings', {}) };
 let found = []; // genres found by searching: { name, songs }, gone when the page closes
 let mine = read('genres', []);   // the host's own: { name, playlist } or { name, videos }
 const starts = read('starts', {}); // video id -> where its music begins, in seconds
@@ -148,10 +149,15 @@ $('setup-form').addEventListener('submit', async (e) => {
   // Keywords that match no genre here: find some songs, then start with those.
   if (!$('genres').children.length && !(await findGenre())) return;
   const genre = named(settings.genre);
-  for (const k of ['count', 'seconds', 'more']) settings[k] = $(k).valueAsNumber;
+  for (const k of ['count', 'seconds']) settings[k] = $(k).valueAsNumber;
   write('settings', settings);
   startGame(genre);
 });
+
+$('info').addEventListener('click', () => $('about').showModal());
+$('about-close').addEventListener('click', () => $('about').close());
+// A click outside the box closes it, too.
+$('about').addEventListener('click', (e) => { if (e.target === $('about')) $('about').close(); });
 
 $('scheme').value = read('scheme', 'light');
 $('scheme').addEventListener('change', () => {
@@ -231,10 +237,10 @@ function drawLength() {
   $('tape').style.setProperty('--span', Math.max(10, Math.ceil(length * 1.25)));
   $('head').style.setProperty('--at', 0);
   $('length').textContent = song().heard ? `Heard ${secs(song().heard)} so far` : 'Nothing heard yet';
-  $('play-more').textContent = `Add ${secs(settings.more)} and play`;
+  $('play-more').textContent = `Add ${secs(STEP)} and play`;
   $('play-more').disabled = length >= LONGEST;
-  $('less').textContent = `Take off ${secs(settings.more)}`;
-  $('less').disabled = length - settings.more < 0.5;
+  $('less').textContent = `Take off ${secs(STEP)}`;
+  $('less').disabled = length - STEP < 0.5;
   $('start-at').textContent = clock(startOf(song()));
   $('got').disabled = $('gave-up').disabled = !song().heard;
 }
@@ -253,8 +259,8 @@ function playSnippet() {
 }
 
 $('play').addEventListener('click', () => (playing ? player.stop() : playSnippet()));
-$('play-more').addEventListener('click', () => { game.length = Math.min(LONGEST, game.length + settings.more); playSnippet(); });
-$('less').addEventListener('click', () => { player.stop(); game.length -= settings.more; drawLength(); drawPlay(false); });
+$('play-more').addEventListener('click', () => { game.length = Math.min(LONGEST, game.length + STEP); playSnippet(); });
+$('less').addEventListener('click', () => { player.stop(); game.length -= STEP; drawLength(); drawPlay(false); });
 
 for (const button of document.querySelectorAll('[data-move]')) {
   button.addEventListener('click', () => {
@@ -328,5 +334,5 @@ function finish() {
 }
 $('again').addEventListener('click', () => show('setup'));
 
-for (const k of ['count', 'seconds', 'more']) $(k).value = settings[k];
+for (const k of ['count', 'seconds']) $(k).value = settings[k];
 drawGenres();

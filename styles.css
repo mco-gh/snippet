@@ -26,6 +26,10 @@ a { color: inherit; }
 .top { display: flex; justify-content: space-between; align-items: start; gap: 1rem; padding-block: 1rem; }
 .brand { display: inline-flex; align-items: center; gap: .55rem; font-size: 1.35rem; font-weight: 800; text-decoration: none; }
 .proto { position: relative; inset-block-start: -.5rem; margin-inline-start: .6rem; padding: .1rem .5rem; border: 1px solid var(--line); border-radius: 6px; font-size: .8rem; color: var(--soft); }
+.tools { display: flex; align-items: center; gap: .6rem; }
+.icon-btn { display: grid; place-items: center; inline-size: 44px; block-size: 44px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--card); cursor: pointer; }
+.icon-btn:hover { border-color: var(--ink); }
+.icon-btn svg { inline-size: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .credit, .scheme, footer { font-size: .875rem; color: var(--soft); }
 main { flex: 1; padding-block: clamp(1rem, 4vw, 2.5rem) 3rem; }
 footer { padding-block: 1rem 1.5rem; }
@@ -102,6 +106,13 @@ details p { font-size: .95rem; color: var(--soft); }
 dialog { inline-size: min(100% - 2rem, 32rem); border: 0; border-radius: 14px; padding: 1.5rem; background: var(--card); color: var(--ink); }
 dialog::backdrop { background: rgb(8 20 18 / .6); }
 dialog h2 { margin-block-end: 1rem; }
+dialog h2:focus { outline: none; }
+#about { padding: 0; } /* so that a click on the edge isn't taken for one outside */
+.about { padding: 1.5rem; }
+.about h3 { margin: 1.2rem 0 0; font-size: 1.0625rem; }
+.about ol, .about ul { margin: .7rem 0; padding-inline-start: 1.4rem; }
+.about li { margin-block-end: .5rem; }
+.about .btn { margin-block-start: 1.2rem; }
 dialog input, dialog textarea { background: var(--bg); }
 
 @media (max-width: 48rem) {
