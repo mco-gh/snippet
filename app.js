@@ -12,7 +12,6 @@ const shuffle = (list) => {
   return a;
 };
 const LONGEST = 120;
-const STEP = 1; // seconds added or taken off each time
 const SHORTEST = 0.1;
 const tenths = (n) => Math.round(n * 10) / 10;
 
@@ -246,10 +245,11 @@ function drawLength() {
   $('tape').style.setProperty('--span', Math.max(10, Math.ceil(length * 1.25)));
   $('head').style.setProperty('--at', 0);
   $('length').textContent = song().heard ? `Heard ${secs(song().heard)} so far` : 'Nothing heard yet';
-  $('play-more').textContent = `Add ${secs(STEP)} and play`;
+  // Each step is as long as the first snippet: 0.3, 0.6, 0.9...
+  $('play-more').textContent = `Add ${secs(settings.seconds)} and play`;
   $('play-more').disabled = length >= LONGEST;
-  $('less').textContent = `Take off ${secs(STEP)}`;
-  $('less').disabled = tenths(length - STEP) < SHORTEST;
+  $('less').textContent = `Take off ${secs(settings.seconds)}`;
+  $('less').disabled = tenths(length - settings.seconds) < SHORTEST;
   $('start-at').textContent = clock(startOf(song()));
   $('got').disabled = $('gave-up').disabled = !song().heard;
 }
@@ -268,8 +268,8 @@ function playSnippet() {
 }
 
 $('play').addEventListener('click', () => (playing ? player.stop() : playSnippet()));
-$('play-more').addEventListener('click', () => { game.length = Math.min(LONGEST, tenths(game.length + STEP)); playSnippet(); });
-$('less').addEventListener('click', () => { player.stop(); game.length = tenths(game.length - STEP); drawLength(); drawPlay(false); });
+$('play-more').addEventListener('click', () => { game.length = Math.min(LONGEST, tenths(game.length + settings.seconds)); playSnippet(); });
+$('less').addEventListener('click', () => { player.stop(); game.length = tenths(game.length - settings.seconds); drawLength(); drawPlay(false); });
 
 for (const button of document.querySelectorAll('[data-move]')) {
   button.addEventListener('click', () => {
