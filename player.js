@@ -114,9 +114,6 @@ export class SnippetPlayer {
     }, 20);
   }
 
-  /** Play on from the start of the snippet, with no stop. */
-  playOn(start) { this.#clear(); this.#yt.seekTo(start, true); this.#yt.playVideo(); }
-
   stop() {
     const was = this.#timer !== null;
     this.#clear();

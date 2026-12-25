@@ -13,6 +13,8 @@ const shuffle = (list) => {
 };
 const LONGEST = 120;
 const STEP = 1; // seconds added or taken off each time
+const SHORTEST = 0.1;
+const tenths = (n) => Math.round(n * 10) / 10;
 
 let settings = { genre: '80s', count: 10, seconds: 1, ...read('settings', {}) };
 let found = []; // genres found by searching: { name, songs }, gone when the page closes
@@ -155,16 +157,20 @@ $('setup-form').addEventListener('submit', async (e) => {
   startGame(genre);
 });
 
-$('info').addEventListener('click', () => $('about').showModal());
-$('about-close').addEventListener('click', () => $('about').close());
-// A click outside the box closes it, too.
-$('about').addEventListener('click', (e) => { if (e.target === $('about')) $('about').close(); });
+for (const [button, box] of [['info', 'about'], ['open-settings', 'settings']]) {
+  $(button).addEventListener('click', () => $(box).showModal());
+  $(box).querySelector('[data-close]').addEventListener('click', () => $(box).close());
+  // A click outside the box closes it, too.
+  $(box).addEventListener('click', (e) => { if (e.target === $(box)) $(box).close(); });
+}
 
-$('scheme').value = read('scheme', 'light');
-$('scheme').addEventListener('change', () => {
-  write('scheme', $('scheme').value);
-  document.querySelector('meta[name="color-scheme"]').content = $('scheme').value;
-});
+for (const choice of document.querySelectorAll('[name=scheme]')) {
+  choice.checked = choice.value === read('scheme', 'light');
+  choice.addEventListener('change', () => {
+    write('scheme', choice.value);
+    document.querySelector('meta[name="color-scheme"]').content = choice.value;
+  });
+}
 
 // ───── Playing ─────
 let game = null; // { genre, songs, spare, at, length }
@@ -219,8 +225,6 @@ function openSong(message = '') {
   player.cue(s.id, startOf(s));
   $('game-title').textContent = `Song ${game.at + 1} of ${game.songs.length}`;
   $('status').textContent = message;
-  $('guessing').hidden = false;
-  $('done').hidden = true;
   drawAnswer();
   drawLength();
   drawPlay(false);
@@ -245,7 +249,7 @@ function drawLength() {
   $('play-more').textContent = `Add ${secs(STEP)} and play`;
   $('play-more').disabled = length >= LONGEST;
   $('less').textContent = `Take off ${secs(STEP)}`;
-  $('less').disabled = length - STEP < 0.5;
+  $('less').disabled = tenths(length - STEP) < SHORTEST;
   $('start-at').textContent = clock(startOf(song()));
   $('got').disabled = $('gave-up').disabled = !song().heard;
 }
@@ -264,8 +268,8 @@ function playSnippet() {
 }
 
 $('play').addEventListener('click', () => (playing ? player.stop() : playSnippet()));
-$('play-more').addEventListener('click', () => { game.length = Math.min(LONGEST, game.length + STEP); playSnippet(); });
-$('less').addEventListener('click', () => { player.stop(); game.length -= STEP; drawLength(); drawPlay(false); });
+$('play-more').addEventListener('click', () => { game.length = Math.min(LONGEST, tenths(game.length + STEP)); playSnippet(); });
+$('less').addEventListener('click', () => { player.stop(); game.length = tenths(game.length - STEP); drawLength(); drawPlay(false); });
 
 for (const button of document.querySelectorAll('[data-move]')) {
   button.addEventListener('click', () => {
@@ -318,25 +322,17 @@ function swap(message) {
 }
 $('swap').addEventListener('click', () => { player.stop(); swap('Swapped for another song.'); });
 
+/** Note how the song went, and go straight on to the next one. */
 function decide(result) {
   const s = song();
   player.stop();
   s.result = result;
-  $('verdict').textContent = result === 'got' ? `Got it in ${secs(s.heard)}` : `Not guessed after ${secs(s.heard)}`;
-  $('next').textContent = game.at + 1 < game.songs.length ? 'Next song' : 'See the results';
-  $('guessing').hidden = true;
-  $('done').hidden = false;
-  $('next').focus({ preventScroll: true });
+  game.at++;
+  if (game.at < game.songs.length) openSong(`${s.title}: ${result === 'got' ? 'got it in' : 'not guessed after'} ${secs(s.heard)}.`);
+  else finish();
 }
 $('got').addEventListener('click', () => decide('got'));
 $('gave-up').addEventListener('click', () => decide('missed'));
-$('play-on').addEventListener('click', () => player.playOn(startOf(song())));
-$('next').addEventListener('click', () => {
-  player.stop();
-  game.at++;
-  if (game.at < game.songs.length) openSong();
-  else finish();
-});
 $('end').addEventListener('click', () => {
   if (game?.songs.some((s) => s.result)) finish();
   else { player.stop(); game = null; show('setup'); }
