@@ -92,6 +92,9 @@ summary { padding-block: .6rem; cursor: pointer; font-weight: 600; }
 details p { font-size: .95rem; color: var(--soft); }
 .start { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-block: .8rem; }
 .start output { min-inline-size: 4rem; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.check { display: flex; align-items: center; gap: .6rem; min-block-size: 48px; margin-block-start: .6rem; font-weight: 600; cursor: pointer; }
+.check input { inline-size: 1.25rem; block-size: 1.25rem; min-block-size: 0; margin: 0; accent-color: light-dark(#17302d, #ffd23f); }
+.check:has(:disabled) { cursor: not-allowed; }
 #verdict { font-size: 1.35rem; font-weight: 800; margin-block-end: 1rem; }
 #play-on { margin-block-start: .6rem; }
 #status { min-block-size: 1.6em; margin-block-start: 1rem; font-weight: 600; }

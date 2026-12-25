@@ -1,6 +1,7 @@
 import { GENRES } from './songs.js';
 import { read, write, parseLinks } from './store.js';
 import { SnippetPlayer, lookUp } from './player.js';
+import { Listener, canListen } from './listen.js';
 
 const $ = (id) => document.getElementById(id);
 const secs = (n) => `${+n.toFixed(1)} ${+n.toFixed(1) === 1 ? 'second' : 'seconds'}`;
@@ -170,14 +171,18 @@ let game = null; // { genre, songs, spare, at, length }
 const song = () => game.songs[game.at];
 const startOf = (s) => starts[s.id] ?? 0;
 
+const WAITING = 'Silence: not counting…';
 const player = new SnippetPlayer({
   progress(played) {
     const s = song();
     // Counted once the song really starts, so an ad or a slow connection isn't.
+    if ($('status').textContent === WAITING) $('status').textContent = '';
     if (s.heard < game.length) { s.heard = game.length; drawLength(); }
     $('head').style.setProperty('--at', played / game.length);
   },
-  stopped() { drawPlay(false); },
+  silence() { if ($('status').textContent !== WAITING) $('status').textContent = WAITING; },
+  noSound() { $('status').textContent = 'No sound for 30 seconds, so it stopped. Check that the video isn’t muted.'; },
+  stopped() { drawPlay(false); if ($('status').textContent === WAITING) $('status').textContent = ''; },
   error() { if (game && !$('game').hidden) swap('YouTube won’t play that video here, so it was swapped for another.'); },
 });
 
@@ -274,6 +279,31 @@ for (const button of document.querySelectorAll('[data-move]')) {
     drawPlay(false);
   });
 }
+
+$('silence').disabled = !canListen;
+$('silence-help').textContent = canListen
+  ? 'Your browser will ask to share this tab, so Snippet can tell when there’s sound. It only measures loudness, and nothing is recorded or sent.'
+  : 'This needs Chrome or Edge on a computer.';
+$('silence').addEventListener('change', async () => {
+  player.stop();
+  $('status').textContent = '';
+  if (!$('silence').checked) { player.listener?.stop(); player.listener = null; return; }
+  const listener = new Listener();
+  $('silence').disabled = true;
+  try {
+    await listener.start(() => {
+      player.stop();
+      player.listener = null;
+      $('silence').checked = false;
+      $('status').textContent = 'You stopped sharing the tab, so silence counts again.';
+    });
+    player.listener = listener;
+    $('status').textContent = 'Silence won’t be counted from now on.';
+  } catch (err) {
+    $('silence').checked = false;
+    $('status').textContent = err.name === 'NotAllowedError' ? 'The tab wasn’t shared, so silence still counts.' : err.message;
+  } finally { $('silence').disabled = false; }
+});
 
 function swap(message) {
   if (game.spare.length) {

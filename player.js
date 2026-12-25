@@ -13,12 +13,15 @@ function loadApi() {
   return api;
 }
 
+const LONGEST_SILENCE = 30; // seconds
 const PLAYING = 1, PAUSED = 2, CUED = 5;
 
 export class SnippetPlayer {
   #yt; #timer = null; #waiting = null;
 
-  /** @param on { error(code), progress(seconds), stopped() } */
+  listener = null; // a Listener, when silence shouldn't be counted
+
+  /** @param on { error(code), progress(seconds), silence(), noSound(), stopped() } */
   constructor(on) { this.on = on; }
 
   async open(element) {
@@ -59,6 +62,7 @@ export class SnippetPlayer {
   /** Play from `start` for `seconds`, then stop. */
   snippet(start, seconds) {
     this.#clear();
+    if (this.listener) { this.#heardSnippet(start, seconds); return; }
     const yt = this.#yt;
     let from = null; // when the song itself began, once the player's clock is seen to move
     let last = null;
@@ -80,6 +84,33 @@ export class SnippetPlayer {
       const played = (performance.now() - from) / 1000;
       this.on.progress(Math.min(played, seconds));
       if (played >= seconds) { this.stop(); }
+    }, 20);
+  }
+
+  /** The same, counting only the time when there's sound. */
+  #heardSnippet(start, seconds) {
+    const yt = this.#yt;
+    let begun = false, played = 0, silent = 0, last = performance.now();
+    this.listener.reset();
+    yt.seekTo(start, true);
+    yt.playVideo();
+    this.#timer = setInterval(() => {
+      const now = performance.now(), passed = (now - last) / 1000;
+      last = now;
+      if (yt.getPlayerState() !== PLAYING) return; // loading or an ad
+      const at = yt.getCurrentTime();
+      begun ||= at > start && at < start + seconds + 3;
+      if (!begun) return;
+      if (this.listener.hears()) {
+        silent = 0;
+        played += passed;
+        this.on.progress(Math.min(played, seconds));
+        if (played >= seconds) this.stop();
+      } else {
+        silent += passed;
+        this.on.silence();
+        if (silent >= LONGEST_SILENCE) { this.stop(); this.on.noSound(); }
+      }
     }, 20);
   }
 
