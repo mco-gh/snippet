@@ -244,7 +244,7 @@ async function startGame(genre) {
   show('game');
   $('game-title').textContent = 'Getting the songs…';
   $('answer-title').textContent = $('answer-artist').textContent = $('status').textContent = '';
-  document.querySelector('.controls').hidden = true;
+  document.querySelector('.controls').hidden = $('so-far').hidden = true;
   try {
     await player.open($('video'));
     if (game !== thisGame) return;
@@ -278,6 +278,7 @@ function openSong(message = '', heard = 0) {
   $('status').textContent = message;
   drawWho();
   drawUndo('undo');
+  drawSoFar();
   drawAnswer();
   drawLength();
   drawPlay(false);
@@ -488,47 +489,73 @@ $('end').addEventListener('click', () => {
   else { stopPlaying(); game = null; show('setup'); }
 });
 
-// ───── Results ─────
+// ───── Results, so far and at the end ─────
+const spans = (...texts) => texts.map((text) => Object.assign(document.createElement('span'), { textContent: text }));
+
+/** How the songs have gone: the ones played, how many were guessed, and which was quickest. */
+function tally({ songs }) {
+  const played = songs.filter((s) => s.result);
+  const got = played.filter((s) => s.result === 'got');
+  const best = got.length ? got.reduce((a, b) => (b.heard < a.heard ? b : a)) : null;
+  return { played, guessed: `${got.length} of ${played.length} guessed`, quickest: best && `Quickest: ${best.title}, in ${secs(best.heard)}.` };
+}
+
+function songRow(s) {
+  const li = document.createElement('li');
+  const title = Object.assign(document.createElement('b'), { textContent: s.title });
+  const got = s.result === 'got';
+  const result = Object.assign(document.createElement('em'), {
+    textContent: !got ? 'Not guessed' : s.player ? `${s.player.name}, ${secs(s.heard)}` : secs(s.heard),
+    className: got ? 'hit' : '',
+  });
+  li.append(title, ...spans(s.artist), result);
+  return li;
+}
+
+/** The players, best first. Those with the same points share a place. */
+function scoreRows(players) {
+  const ranked = players.toSorted((a, b) => b.points - a.points);
+  return ranked.map((p) => {
+    const li = document.createElement('li');
+    if (p.points && p.points === ranked[0].points) li.className = 'winner';
+    li.append(...spans(ranked.findIndex((other) => other.points === p.points) + 1, p.name, points(p.points)));
+    return li;
+  });
+}
+
+function drawSoFar() {
+  const { played, guessed, quickest } = tally(game);
+  $('so-far').hidden = !played.length;
+  $('so-far-summary').textContent = `${guessed}. ${quickest ?? ''}`;
+  $('so-far-scores').replaceChildren(...scoreRows(game.players));
+  $('so-far-songs').replaceChildren(...played.map(songRow));
+}
+
 function finish() {
   stopPlaying();
-  const played = game.songs.filter((s) => s.result);
-  const got = played.filter((s) => s.result === 'got');
+  const { played, guessed, quickest } = tally(game);
+  const { players } = game;
   if (!played.length) { game = null; show('setup'); $('genre-error').textContent = 'None of those songs could be played. Try another genre.'; return; }
-  $('results-title').textContent = `${got.length} of ${played.length} guessed`;
-  const best = got.length ? got.reduce((a, b) => (b.heard < a.heard ? b : a)) : null;
-  $('results-lede').textContent = best ? `Quickest: ${best.title}, in ${secs(best.heard)}.` : 'A tough set. Try starting with more seconds.';
-  drawScores(game.players, played.length);
-  $('results-list').replaceChildren(...played.map((s) => {
-    const li = document.createElement('li');
-    const title = Object.assign(document.createElement('b'), { textContent: s.title });
-    const artist = Object.assign(document.createElement('span'), { textContent: s.artist });
-    const result = Object.assign(document.createElement('em'), { textContent: s.result !== 'got' ? 'Not guessed' : s.player ? `${s.player.name}, ${secs(s.heard)}` : secs(s.heard), className: s.result === 'got' ? 'hit' : '' });
-    li.append(title, artist, result);
-    return li;
-  }));
+  $('results-title').textContent = guessed;
+  $('results-lede').textContent = quickest ?? 'A tough set. Try starting with more seconds.';
+  $('results-list').replaceChildren(...played.map(songRow));
+  $('scores').hidden = $('songs-title').hidden = !players.length;
+  $('scores').replaceChildren(...scoreRows(players));
+  if (players.length) announce(players, played.length);
+  for (const id of ['so-far-summary', 'so-far-scores', 'so-far-songs']) $(id).replaceChildren();
   drawUndo('undo-last');
   ended = game;
   game = null;
   show('results');
 }
 
-/** The scoreboard, best first. Players with the same points share a place. */
-function drawScores(players, songs) {
-  $('scores').hidden = $('songs-title').hidden = !players.length;
-  if (!players.length) return;
-  const ranked = players.toSorted((a, b) => b.points - a.points);
-  const top = ranked[0].points;
-  const winners = ranked.filter((p) => p.points === top).map((p) => p.name);
+/** Say who won. */
+function announce(players, songs) {
+  const top = Math.max(...players.map((p) => p.points));
+  const winners = players.filter((p) => p.points === top).map((p) => p.name);
   const names = new Intl.ListFormat('en-GB').format(winners);
   $('results-title').textContent = !top ? 'No one scored' : winners.length > 1 ? `${names} tie` : `${names} wins!`;
   if (top) $('results-lede').textContent = `${points(top)}${winners.length > 1 ? ' each' : ''} from ${songs} ${songs === 1 ? 'song' : 'songs'}. ${$('results-lede').textContent}`;
-  $('scores').replaceChildren(...ranked.map((p) => {
-    const li = document.createElement('li');
-    if (top && p.points === top) li.className = 'winner';
-    const place = ranked.findIndex((other) => other.points === p.points) + 1;
-    li.append(...[place, p.name, points(p.points)].map((text) => Object.assign(document.createElement('span'), { textContent: text })));
-    return li;
-  }));
 }
 $('again').addEventListener('click', () => show('setup'));
 

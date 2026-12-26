@@ -33,7 +33,7 @@ mco.dev and `YOUTUBE_API_KEY` is set.
 
 ## Tests
 
-`npm ci && npx playwright install chromium` once, then `npm test`. The tests play through 11 user journeys in a real
+`npm ci && npx playwright install chromium` once, then `npm test`. The tests play through 12 user journeys in a real
 browser, with YouTube, SponsorBlock and the song search replaced by pretend ones. See [CLAUDE.md](CLAUDE.md).
 
 ## License

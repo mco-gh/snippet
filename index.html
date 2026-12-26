@@ -106,6 +106,7 @@
               <button type="button" class="btn good" id="got">They got it</button>
               <button type="button" class="btn" id="gave-up">They gave up</button>
             </div>
+            <p id="status" role="status"></p>
             <button type="button" class="link" id="undo" hidden></button>
             <details>
               <summary>Fix this song</summary>
@@ -127,16 +128,25 @@
             </details>
           </div>
         </div>
+
+        <section class="so-far" id="so-far" aria-labelledby="so-far-title" hidden>
+          <h2 id="so-far-title">So far</h2>
+          <p id="so-far-summary"></p>
+          <ol class="scores" id="so-far-scores" aria-label="Scores so far"></ol>
+          <details>
+            <summary>Songs played</summary>
+            <ol class="songs" id="so-far-songs" aria-label="Songs played"></ol>
+          </details>
+        </section>
       </div>
-      <p id="status" role="status"></p>
     </section>
 
     <section id="results" aria-labelledby="results-title" hidden>
       <h1 id="results-title" tabindex="-1"></h1>
       <p class="lede" id="results-lede"></p>
-      <ol id="scores" aria-label="Scores" hidden></ol>
+      <ol class="scores" id="scores" aria-label="Scores" hidden></ol>
       <h2 id="songs-title" hidden>Songs</h2>
-      <ol id="results-list"></ol>
+      <ol class="songs" id="results-list"></ol>
       <div class="after">
         <button type="button" class="btn primary big" id="again">New game</button>
         <button type="button" class="link" id="undo-last" hidden></button>
