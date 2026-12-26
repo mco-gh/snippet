@@ -17,7 +17,9 @@ const LONGEST_SILENCE = 30; // seconds
 const PLAYING = 1, PAUSED = 2, CUED = 5;
 
 export class SnippetPlayer {
-  #yt; #timer = null; #waiting = null;
+  #yt; #timer = null; #waiting = null; #started = false; #asked = 0;
+  #video = null; // what cueVideoById was last given
+  #loaded = false; // has that arrived?
 
   listener = null; // a Listener, when silence shouldn't be counted
 
@@ -57,20 +59,34 @@ export class SnippetPlayer {
     } finally { this.#waiting = null; }
   }
 
-  cue(id, start) { this.#clear(); this.#yt.cueVideoById({ videoId: id, startSeconds: start }); }
+  cue(id, start) {
+    this.#clear();
+    this.#loaded = false;
+    this.#video = { videoId: id, startSeconds: start };
+    this.#yt.cueVideoById(this.#video);
+  }
+
+  /** Start the video. Seeking in one that hasn't loaded yet is an error to YouTube, so that one's loaded to play. */
+  #begin(start) {
+    this.#video = { ...this.#video, startSeconds: start };
+    if (!this.#loaded) { this.#yt.loadVideoById(this.#video); return; }
+    this.#yt.seekTo(start, true);
+    this.#yt.playVideo();
+  }
 
   /** Play from `start` for `seconds`, then stop. */
   snippet(start, seconds) {
     this.#clear();
+    this.#started = false;
+    this.#asked = performance.now();
     if (this.listener) { this.#heardSnippet(start, seconds); return; }
     const yt = this.#yt;
     let from = null; // when the song itself began, once the player's clock is seen to move
     let last = null;
-    yt.seekTo(start, true);
-    yt.playVideo();
+    this.#begin(start);
     this.#timer = setInterval(() => {
       const at = yt.getCurrentTime();
-      const playing = yt.getPlayerState() === PLAYING;
+      const playing = yt.getPlayerState() === PLAYING && this.#fresh();
       if (!playing) {
         // Loading or an ad: hold the count where it is.
         if (from !== null) { last = performance.now() - from; from = null; }
@@ -92,12 +108,11 @@ export class SnippetPlayer {
     const yt = this.#yt;
     let begun = false, played = 0, silent = 0, last = performance.now();
     this.listener.reset();
-    yt.seekTo(start, true);
-    yt.playVideo();
+    this.#begin(start);
     this.#timer = setInterval(() => {
       const now = performance.now(), passed = (now - last) / 1000;
       last = now;
-      if (yt.getPlayerState() !== PLAYING) return; // loading or an ad
+      if (yt.getPlayerState() !== PLAYING || !this.#fresh()) return; // loading or an ad
       const at = yt.getCurrentTime();
       begun ||= at > start && at < start + seconds + 3;
       if (!begun) return;
@@ -121,12 +136,20 @@ export class SnippetPlayer {
     if (was) this.on.stopped();
   }
 
+  /** Can the player's clock be trusted? Until it says it's playing, it may show the last video's time. */
+  #fresh() { return this.#started || performance.now() - this.#asked > 1500; }
+
   #clear() { clearInterval(this.#timer); this.#timer = null; }
 
   #changed(state) {
     if (state === CUED) this.#waiting?.resolve();
-    // The host pressed pause on the video itself.
-    if (state === PAUSED && this.#timer !== null) { this.#clear(); this.on.stopped(); }
+    // Play was pressed while the song was still loading, and loading undid it: ask again.
+    if (state === CUED && this.#timer !== null) { this.#started = false; this.#yt.loadVideoById(this.#video); return; }
+    if (state === CUED) this.#loaded = true;
+    if (state === PLAYING) this.#started = this.#loaded = true;
+    // The host pressed pause on the video itself. Before the snippet starts, it's only
+    // word of the last one stopping, which can come late.
+    if (state === PAUSED && this.#started && this.#timer !== null) { this.#clear(); this.on.stopped(); }
   }
 }
 

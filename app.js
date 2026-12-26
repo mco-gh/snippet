@@ -2,10 +2,14 @@ import { GENRES } from './songs.js';
 import { read, write, parseLinks } from './store.js';
 import { SnippetPlayer, lookUp } from './player.js';
 import { Listener, canListen } from './listen.js';
+import { musicStart } from './skip.js';
 
 const $ = (id) => document.getElementById(id);
 const secs = (n) => `${+n.toFixed(1)} ${+n.toFixed(1) === 1 ? 'second' : 'seconds'}`;
-const clock = (n) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, '0')}`;
+const clock = (n) => { // 0:07, or 0:07.4
+  const t = Math.round(n * 10);
+  return `${Math.floor(t / 600)}:${String(Math.floor(t / 10) % 60).padStart(2, '0')}${t % 10 ? `.${t % 10}` : ''}`;
+};
 const shuffle = (list) => {
   const a = [...list];
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
@@ -15,7 +19,7 @@ const LONGEST = 120;
 const SHORTEST = 0.1;
 const tenths = (n) => Math.round(n * 10) / 10;
 
-let settings = { genre: '80s', count: 10, seconds: 1, ...read('settings', {}) };
+let settings = { genre: '80s', count: 10, seconds: 1, skip: true, ...read('settings', {}) };
 let found = []; // genres found by searching: { name, songs }, gone when the page closes
 let mine = read('genres', []);   // the host's own: { name, playlist } or { name, videos }
 const starts = read('starts', {}); // video id -> where its music begins, in seconds
@@ -174,7 +178,8 @@ for (const choice of document.querySelectorAll('[name=scheme]')) {
 // ───── Playing ─────
 let game = null; // { genre, songs, spare, at, length }
 const song = () => game.songs[game.at];
-const startOf = (s) => starts[s.id] ?? 0;
+/** The host's own start for a song wins, then the one SponsorBlock has. */
+const startOf = (s) => starts[s.id] ?? (settings.skip ? s.music : 0) ?? 0;
 
 const WAITING = 'Silence: not counting…';
 const player = new SnippetPlayer({
@@ -221,7 +226,10 @@ function openSong(message = '') {
   const s = song();
   game.length = settings.seconds;
   s.heard = 0;
+  turn++;
   player.cue(s.id, startOf(s));
+  findMusic(s);
+  findMusic(game.songs[game.at + 1]); // so it's ready in time
   $('game-title').textContent = `Song ${game.at + 1} of ${game.songs.length}`;
   $('status').textContent = message;
   drawAnswer();
@@ -250,8 +258,18 @@ function drawLength() {
   $('play-more').disabled = length >= LONGEST;
   $('less').textContent = `Take off ${secs(settings.seconds)}`;
   $('less').disabled = tenths(length - settings.seconds) < SHORTEST;
-  $('start-at').textContent = clock(startOf(song()));
   $('got').disabled = $('gave-up').disabled = !song().heard;
+  drawStart();
+}
+
+function drawStart() {
+  const s = song(), moved = starts[s.id] !== undefined;
+  $('start-at').textContent = clock(startOf(s));
+  $('reset-start').hidden = !moved;
+  $('skip-now').textContent = !settings.skip ? ''
+    : moved ? 'You’ve set this song’s start yourself, so that’s used.'
+      : s.music === undefined ? ''
+        : s.music ? `This song’s music starts at ${clock(s.music)}.` : 'Nobody has marked an opening to skip in this song.';
 }
 
 let playing = false;
@@ -260,43 +278,88 @@ function drawPlay(on) {
   $('play').textContent = on ? 'Stop' : `Play ${secs(game?.length ?? settings.seconds)}`;
 }
 
-function playSnippet() {
-  $('status').textContent = '';
+let turn = 0; // goes up with each play or stop, so a play that was waiting knows it's been overtaken
+
+async function playSnippet() {
+  const mine = ++turn, s = song();
   drawLength();
   drawPlay(true);
-  player.snippet(startOf(song()), game.length);
+  if (settings.skip && s.music === undefined && starts[s.id] === undefined) {
+    $('status').textContent = 'Finding where the music starts…';
+    await findMusic(s);
+    if (mine !== turn) return;
+  }
+  $('status').textContent = '';
+  player.snippet(startOf(s), game.length);
 }
 
-$('play').addEventListener('click', () => (playing ? player.stop() : playSnippet()));
+function stopPlaying() {
+  turn++;
+  player.stop();
+  drawPlay(false);
+}
+
+/** Look up where a song's music starts, and get the video ready there if it's this one's turn. */
+async function findMusic(s) {
+  if (!s || !settings.skip || s.music !== undefined) return;
+  const music = await musicStart(s.id);
+  if (s.music !== undefined) return;
+  s.music = music;
+  if (game?.songs[game.at] !== s) return;
+  // If they've already pressed Play, that will go to the right place itself.
+  if (!s.heard && !playing && startOf(s)) player.cue(s.id, startOf(s));
+  drawStart();
+}
+
+/** After the start has moved: what they heard before was a different part. */
+function startMoved() {
+  const s = song();
+  stopPlaying();
+  player.cue(s.id, startOf(s));
+  s.heard = 0;
+  drawLength();
+  drawPlay(false);
+  findMusic(s);
+}
+
+$('play').addEventListener('click', () => (playing ? stopPlaying() : playSnippet()));
 $('play-more').addEventListener('click', () => { game.length = Math.min(LONGEST, tenths(game.length + settings.seconds)); playSnippet(); });
-$('less').addEventListener('click', () => { player.stop(); game.length = tenths(game.length - settings.seconds); drawLength(); drawPlay(false); });
+$('less').addEventListener('click', () => { stopPlaying(); game.length = tenths(game.length - settings.seconds); drawLength(); drawPlay(false); });
 
 for (const button of document.querySelectorAll('[data-move]')) {
   button.addEventListener('click', () => {
     const s = song();
     starts[s.id] = Math.max(0, startOf(s) + Number(button.dataset.move));
     write('starts', starts);
-    player.stop();
-    player.cue(s.id, startOf(s));
-    s.heard = 0; // what they heard before was a different part
-    drawLength();
-    drawPlay(false);
+    startMoved();
   });
 }
+$('reset-start').addEventListener('click', () => {
+  delete starts[song().id];
+  write('starts', starts);
+  startMoved();
+});
+
+$('skip').checked = settings.skip;
+$('skip').addEventListener('change', () => {
+  settings.skip = $('skip').checked;
+  write('settings', settings);
+  startMoved();
+});
 
 $('silence').disabled = !canListen;
 $('silence-help').textContent = canListen
   ? 'Your browser will ask to share this tab, so Snippet can tell when there’s sound. It only measures loudness, and nothing is recorded or sent.'
   : 'This needs Chrome or Edge on a computer.';
 $('silence').addEventListener('change', async () => {
-  player.stop();
+  stopPlaying();
   $('status').textContent = '';
   if (!$('silence').checked) { player.listener?.stop(); player.listener = null; return; }
   const listener = new Listener();
   $('silence').disabled = true;
   try {
     await listener.start(() => {
-      player.stop();
+      stopPlaying();
       player.listener = null;
       $('silence').checked = false;
       $('status').textContent = 'You stopped sharing the tab, so silence counts again.';
@@ -320,12 +383,12 @@ function swap(message) {
   if (game.at < game.songs.length) openSong('There are no more songs in this genre, so that one was dropped.');
   else finish();
 }
-$('swap').addEventListener('click', () => { player.stop(); swap('Swapped for another song.'); });
+$('swap').addEventListener('click', () => { stopPlaying(); swap('Swapped for another song.'); });
 
 /** Note how the song went, and go straight on to the next one. */
 function decide(result) {
   const s = song();
-  player.stop();
+  stopPlaying();
   s.result = result;
   game.at++;
   if (game.at < game.songs.length) openSong(`${s.title}: ${result === 'got' ? 'got it in' : 'not guessed after'} ${secs(s.heard)}.`);
@@ -335,12 +398,12 @@ $('got').addEventListener('click', () => decide('got'));
 $('gave-up').addEventListener('click', () => decide('missed'));
 $('end').addEventListener('click', () => {
   if (game?.songs.some((s) => s.result)) finish();
-  else { player.stop(); game = null; show('setup'); }
+  else { stopPlaying(); game = null; show('setup'); }
 });
 
 // ───── Results ─────
 function finish() {
-  player.stop();
+  stopPlaying();
   const played = game.songs.filter((s) => s.result);
   const got = played.filter((s) => s.result === 'got');
   if (!played.length) { game = null; show('setup'); $('genre-error').textContent = 'None of those songs could be played. Try another genre.'; return; }

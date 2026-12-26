@@ -93,13 +93,17 @@
             </div>
             <details>
               <summary>Fix this song</summary>
-              <p>Some videos open with talking or silence. Move the start to where the music begins; Snippet remembers it.</p>
+              <label class="check"><input type="checkbox" id="skip" aria-describedby="skip-help skip-now"> Skip to the music</label>
+              <p id="skip-help">Skips talking, story scenes and silence at the start of a video, where people have marked them on <a href="https://sponsor.ajay.app/" target="_blank" rel="noopener">SponsorBlock</a>.</p>
+              <p id="skip-now"></p>
+              <p class="or">You can also move the start yourself. Snippet remembers it.</p>
               <div class="start">
                 <button type="button" class="btn small" data-move="-5" aria-label="Start 5 seconds earlier">−5</button>
                 <button type="button" class="btn small" data-move="-1" aria-label="Start 1 second earlier">−1</button>
                 <output id="start-at" aria-label="The snippet starts at"></output>
                 <button type="button" class="btn small" data-move="1" aria-label="Start 1 second later">+1</button>
                 <button type="button" class="btn small" data-move="5" aria-label="Start 5 seconds later">+5</button>
+                <button type="button" class="btn small" id="reset-start">Reset</button>
               </div>
               <button type="button" class="btn small" id="swap">Swap for another song</button>
               <label class="check"><input type="checkbox" id="silence" aria-describedby="silence-help"> Don’t count silence</label>
@@ -130,10 +134,11 @@
       </ol>
       <h3>Good to know</h3>
       <ul>
-        <li>If a video opens with talking or silence, use <b>Fix this song</b> to move the start or swap the song. <b>Don’t count silence</b> is there too: the seconds then only run while there’s sound (Chrome or Edge on a computer).</li>
+        <li>Many videos open with talking or a story scene. Snippet skips to the music when it knows where that is. If it gets one wrong, use <b>Fix this song</b> to move the start or swap the song. <b>Don’t count silence</b> is there too: the seconds then only run while there’s sound (Chrome or Edge on a computer).</li>
         <li>If YouTube shows an ad, let it finish, then play the snippet again.</li>
         <li>Genres you find by searching last until you close or reload the page. Ones you add from your own playlist are saved in this browser.</li>
       </ul>
+      <p class="help">Uses SponsorBlock data from <a href="https://sponsor.ajay.app/" target="_blank" rel="noopener">sponsor.ajay.app</a>, licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>.</p>
       <button type="button" class="btn primary" data-close>Close</button>
     </div>
   </dialog>

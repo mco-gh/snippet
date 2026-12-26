@@ -11,6 +11,8 @@ The link-preview image is rendered from `build/og/card.html` with `bash build/og
 
 - `songs.js` the built-in genres
 - `player.js` the YouTube player, and stopping it after a few seconds
+- `skip.js` finds where a song's music starts, using [SponsorBlock](https://sponsor.ajay.app/) data
+  ([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), so for non-commercial use)
 - `listen.js` tells when the tab is making a sound, so silence isn't counted (Chrome and Edge)
 - `store.js` what's saved in the browser, and reading pasted links
 - `app.js` the three screens: set up, play, results
