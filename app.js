@@ -19,7 +19,7 @@ const LONGEST = 120;
 const SHORTEST = 0.1;
 const tenths = (n) => Math.round(n * 10) / 10;
 
-let settings = { genre: '80s', count: 10, seconds: 1, skip: true, ...read('settings', {}) };
+let settings = { genre: '80s', count: 10, seconds: 1, skip: true, players: [], ...read('settings', {}) };
 let found = []; // genres found by searching: { name, songs }, gone when the page closes
 let mine = read('genres', []);   // the host's own: { name, playlist } or { name, videos }
 const starts = read('starts', {}); // video id -> where its music begins, in seconds
@@ -149,8 +149,50 @@ $('genre-form').addEventListener('submit', (e) => {
   $('genre-dialog').close();
 });
 
+// ───── Players, for keeping score ─────
+function drawPlayers() {
+  $('players').replaceChildren(...settings.players.map((name) => {
+    const li = document.createElement('li');
+    const remove = Object.assign(document.createElement('button'), { type: 'button', textContent: '✕' });
+    remove.setAttribute('aria-label', `Remove ${name}`);
+    remove.addEventListener('click', () => {
+      settings.players = settings.players.filter((p) => p !== name);
+      write('settings', settings);
+      drawPlayers();
+      $('player').focus();
+    });
+    li.append(name, remove);
+    return li;
+  }));
+}
+
+/** Add the name that's been typed, if there is one. False if it can't be used. */
+function addPlayer() {
+  const name = $('player').value.trim().replace(/\s+/g, ' ');
+  $('player-error').textContent = '';
+  if (!name) return true;
+  if (settings.players.some((p) => p.toLowerCase() === name.toLowerCase())) {
+    $('player-error').textContent = `${name} is already playing. Use another name.`;
+    $('player').focus();
+    return false;
+  }
+  settings.players = [...settings.players, name];
+  write('settings', settings);
+  $('player').value = '';
+  drawPlayers();
+  return true;
+}
+$('add-player').addEventListener('click', () => { if (addPlayer()) $('player').focus(); });
+$('player').addEventListener('input', () => { $('player-error').textContent = ''; });
+$('player').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.isComposing || !$('player').value.trim()) return;
+  e.preventDefault(); // Enter adds the name; it doesn't start the game
+  addPlayer();
+});
+
 $('setup-form').addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (!addPlayer()) return; // a name typed but not added still counts
   if (searching || !e.target.reportValidity()) return;
   // Keywords that match no genre here: find some songs, then start with those.
   if (!$('genres').children.length && !(await findGenre())) return;
@@ -176,7 +218,7 @@ for (const choice of document.querySelectorAll('[name=scheme]')) {
 }
 
 // ───── Playing ─────
-let game = null; // { genre, songs, spare, at, length }
+let game = null; // { genre, songs, spare, at, length, players: [{ name, points }] }
 const song = () => game.songs[game.at];
 /** The host's own start for a song wins, then the one SponsorBlock has. */
 const startOf = (s) => starts[s.id] ?? (settings.skip ? s.music : 0) ?? 0;
@@ -197,7 +239,7 @@ const player = new SnippetPlayer({
 });
 
 async function startGame(genre) {
-  const thisGame = game = { genre, songs: [], spare: [], at: 0, length: settings.seconds };
+  const thisGame = game = { genre, songs: [], spare: [], at: 0, length: settings.seconds, players: settings.players.map((name) => ({ name, points: 0 })) };
   show('game');
   $('game-title').textContent = 'Getting the songs…';
   $('answer-title').textContent = $('answer-artist').textContent = $('status').textContent = '';
@@ -232,6 +274,7 @@ function openSong(message = '') {
   findMusic(game.songs[game.at + 1]); // so it's ready in time
   $('game-title').textContent = `Song ${game.at + 1} of ${game.songs.length}`;
   $('status').textContent = message;
+  drawWho();
   drawAnswer();
   drawLength();
   drawPlay(false);
@@ -240,6 +283,23 @@ function openSong(message = '') {
     lookUp(s.id).catch(() => ({ title: 'Title not available', artist: 'See the video' }))
       .then((found) => { Object.assign(s, found); if (game?.songs[game.at] === s) drawAnswer(); });
   }
+}
+
+const points = (n) => `${n} ${n === 1 ? 'point' : 'points'}`;
+
+/** When keeping score, a button for each player takes the place of "They got it". */
+function drawWho() {
+  const { players } = game;
+  $('who').hidden = !players.length;
+  $('verdict').hidden = Boolean(players.length);
+  $('who-players').replaceChildren(...players.map((player) => {
+    const button = Object.assign(document.createElement('button'), { type: 'button', className: 'btn' });
+    const name = Object.assign(document.createElement('span'), { textContent: player.name });
+    const score = Object.assign(document.createElement('small'), { textContent: points(player.points) });
+    button.append(name, ' ', score);
+    button.addEventListener('click', () => decide('got', player));
+    return button;
+  }));
 }
 
 function drawAnswer() {
@@ -258,7 +318,7 @@ function drawLength() {
   $('play-more').disabled = length >= LONGEST;
   $('less').textContent = `Take off ${secs(settings.seconds)}`;
   $('less').disabled = tenths(length - settings.seconds) < SHORTEST;
-  $('got').disabled = $('gave-up').disabled = !song().heard;
+  for (const button of document.querySelectorAll('#who button, #verdict button')) button.disabled = !song().heard;
   drawStart();
 }
 
@@ -385,17 +445,20 @@ function swap(message) {
 }
 $('swap').addEventListener('click', () => { stopPlaying(); swap('Swapped for another song.'); });
 
-/** Note how the song went, and go straight on to the next one. */
-function decide(result) {
+/** Note how the song went, and who guessed it if there are players. Then go straight on to the next one. */
+function decide(result, player) {
   const s = song();
   stopPlaying();
   s.result = result;
+  s.player = player;
+  if (player) player.points++;
   game.at++;
-  if (game.at < game.songs.length) openSong(`${s.title}: ${result === 'got' ? 'got it in' : 'not guessed after'} ${secs(s.heard)}.`);
+  if (game.at < game.songs.length) openSong(`${s.title}: ${player ? `${player.name} ` : ''}${result === 'got' ? 'got it in' : 'not guessed after'} ${secs(s.heard)}.`);
   else finish();
 }
 $('got').addEventListener('click', () => decide('got'));
 $('gave-up').addEventListener('click', () => decide('missed'));
+$('no-one').addEventListener('click', () => decide('missed'));
 $('end').addEventListener('click', () => {
   if (game?.songs.some((s) => s.result)) finish();
   else { stopPlaying(); game = null; show('setup'); }
@@ -410,18 +473,39 @@ function finish() {
   $('results-title').textContent = `${got.length} of ${played.length} guessed`;
   const best = got.length ? got.reduce((a, b) => (b.heard < a.heard ? b : a)) : null;
   $('results-lede').textContent = best ? `Quickest: ${best.title}, in ${secs(best.heard)}.` : 'A tough set. Try starting with more seconds.';
+  drawScores(game.players, played.length);
   $('results-list').replaceChildren(...played.map((s) => {
     const li = document.createElement('li');
     const title = Object.assign(document.createElement('b'), { textContent: s.title });
     const artist = Object.assign(document.createElement('span'), { textContent: s.artist });
-    const result = Object.assign(document.createElement('em'), { textContent: s.result === 'got' ? secs(s.heard) : 'Not guessed', className: s.result === 'got' ? 'hit' : '' });
+    const result = Object.assign(document.createElement('em'), { textContent: s.result !== 'got' ? 'Not guessed' : s.player ? `${s.player.name}, ${secs(s.heard)}` : secs(s.heard), className: s.result === 'got' ? 'hit' : '' });
     li.append(title, artist, result);
     return li;
   }));
   game = null;
   show('results');
 }
+
+/** The scoreboard, best first. Players with the same points share a place. */
+function drawScores(players, songs) {
+  $('scores').hidden = $('songs-title').hidden = !players.length;
+  if (!players.length) return;
+  const ranked = players.toSorted((a, b) => b.points - a.points);
+  const top = ranked[0].points;
+  const winners = ranked.filter((p) => p.points === top).map((p) => p.name);
+  const names = new Intl.ListFormat('en-GB').format(winners);
+  $('results-title').textContent = !top ? 'No one scored' : winners.length > 1 ? `${names} tie` : `${names} wins!`;
+  if (top) $('results-lede').textContent = `${points(top)}${winners.length > 1 ? ' each' : ''} from ${songs} ${songs === 1 ? 'song' : 'songs'}. ${$('results-lede').textContent}`;
+  $('scores').replaceChildren(...ranked.map((p) => {
+    const li = document.createElement('li');
+    if (top && p.points === top) li.className = 'winner';
+    const place = ranked.findIndex((other) => other.points === p.points) + 1;
+    li.append(...[place, p.name, points(p.points)].map((text) => Object.assign(document.createElement('span'), { textContent: text })));
+    return li;
+  }));
+}
 $('again').addEventListener('click', () => show('setup'));
 
 for (const k of ['count', 'seconds']) $(k).value = settings[k];
+drawPlayers();
 drawGenres();

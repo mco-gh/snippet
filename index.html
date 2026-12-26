@@ -62,6 +62,16 @@
           <div class="field"><label for="count">Number of songs</label><input id="count" name="count" type="number" inputmode="numeric" min="1" max="50" step="1" required></div>
           <div class="field"><label for="seconds">Seconds to start with</label><input id="seconds" name="seconds" type="number" inputmode="decimal" min="0.1" max="60" step="0.1" required></div>
         </div>
+        <div class="field players">
+          <label for="player">Players (optional)</label>
+          <p class="help" id="player-help">Add names to keep score: a point for each song guessed. With no names, you play without scores.</p>
+          <div class="add-player">
+            <input id="player" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" maxlength="20" aria-describedby="player-help player-error">
+            <button type="button" class="btn" id="add-player">Add player</button>
+          </div>
+          <p class="error" id="player-error" role="alert"></p>
+          <ul id="players" aria-label="Players"></ul>
+        </div>
         <button type="submit" class="btn primary big">Start the game</button>
       </form>
     </section>
@@ -87,7 +97,12 @@
               <button type="button" class="btn" id="play-more"></button>
               <button type="button" class="btn" id="less"></button>
             </div>
-            <div class="pair verdict">
+            <div class="who" id="who" role="group" aria-labelledby="who-title" hidden>
+              <p id="who-title">Who got it?</p>
+              <div class="pair" id="who-players"></div>
+              <button type="button" class="btn" id="no-one">No one got it</button>
+            </div>
+            <div class="pair verdict" id="verdict">
               <button type="button" class="btn good" id="got">They got it</button>
               <button type="button" class="btn" id="gave-up">They gave up</button>
             </div>
@@ -118,6 +133,8 @@
     <section id="results" aria-labelledby="results-title" hidden>
       <h1 id="results-title" tabindex="-1"></h1>
       <p class="lede" id="results-lede"></p>
+      <ol id="scores" aria-label="Scores" hidden></ol>
+      <h2 id="songs-title" hidden>Songs</h2>
       <ol id="results-list"></ol>
       <button type="button" class="btn primary big" id="again">New game</button>
     </section>
@@ -131,6 +148,7 @@
         <li>Choose a genre, or type any keywords to find songs on YouTube. Then set how many songs to play and how many seconds to start with.</li>
         <li>Play the snippet. If nobody can name the song, add more and play it again. Each step adds the same number of seconds you started with.</li>
         <li>Press <b>They got it</b> or <b>They gave up</b>, and the next song comes up. At the end you’ll see how many seconds each song took.</li>
+        <li>To compete, add the players’ names before you start. During the game, press the name of whoever guessed the song, or <b>No one got it</b>. Each song is worth a point, and the scores come up at the end.</li>
       </ol>
       <h3>Good to know</h3>
       <ul>

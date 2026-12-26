@@ -2,7 +2,7 @@
 
 A song-guessing game. The host picks a genre and a number of songs, then plays the first second or two of
 each one. If nobody can name it, the host plays a little more until they can. The results show how many
-seconds each song took.
+seconds each song took. Add players' names to keep score: the host presses the name of whoever guessed each song.
 
 Live at <https://mco.dev/snippet/>.
 
@@ -33,7 +33,7 @@ mco.dev and `YOUTUBE_API_KEY` is set.
 
 ## Tests
 
-`npm ci && npx playwright install chromium` once, then `npm test`. The tests play through 9 user journeys in a real
+`npm ci && npx playwright install chromium` once, then `npm test`. The tests play through 10 user journeys in a real
 browser, with YouTube, SponsorBlock and the song search replaced by pretend ones. See [CLAUDE.md](CLAUDE.md).
 
 ## License
