@@ -169,3 +169,8 @@ dialog input, dialog textarea { background: var(--bg); }
   .controls { grid-area: auto; }
 }
 @media (prefers-reduced-motion: reduce) { .cut { transition: none; } }
+
+/* app.js fills the genres. Until it has, keep what's below them out of sight, so nothing
+   moves as they arrive. The sign is #find, which app.js gives its words at the same time:
+   the genres can be empty later, when a search finds none. */
+body:has(#find:empty) :is(.genres ~ *, #setup-form > .field ~ *, footer) { visibility: hidden; }
