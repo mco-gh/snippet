@@ -31,6 +31,11 @@ It needs a YouTube Data API key; without one, the app asks for a playlist link i
 `node dev.mjs` runs the app with search on <http://localhost:4176/snippet/>, when this repo is checked out inside
 mco.dev and `YOUTUBE_API_KEY` is set.
 
+## Tests
+
+`npm ci && npx playwright install chromium` once, then `npm test`. The tests play through 9 user journeys in a real
+browser, with YouTube, SponsorBlock and the song search replaced by pretend ones. See [CLAUDE.md](CLAUDE.md).
+
 ## License
 
 Code by Marc Cohen is licensed under the [Apache License 2.0](LICENSE). If you
