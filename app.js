@@ -218,7 +218,8 @@ for (const choice of document.querySelectorAll('[name=scheme]')) {
 }
 
 // ───── Playing ─────
-let game = null; // { genre, songs, spare, at, length, players: [{ name, points }] }
+let game = null; // { genre, songs, spare, at, length, players: [{ name, points }], last }
+let ended = null; // the game on the scoreboard, in case its last point is undone
 const song = () => game.songs[game.at];
 /** The host's own start for a song wins, then the one SponsorBlock has. */
 const startOf = (s) => starts[s.id] ?? (settings.skip ? s.music : 0) ?? 0;
@@ -264,10 +265,11 @@ async function startGame(genre) {
   }
 }
 
-function openSong(message = '') {
+/** Get the next song ready, or one that they've `heard` some of already. */
+function openSong(message = '', heard = 0) {
   const s = song();
-  game.length = settings.seconds;
-  s.heard = 0;
+  game.length = heard || settings.seconds;
+  s.heard = heard;
   turn++;
   player.cue(s.id, startOf(s));
   findMusic(s);
@@ -275,6 +277,7 @@ function openSong(message = '') {
   $('game-title').textContent = `Song ${game.at + 1} of ${game.songs.length}`;
   $('status').textContent = message;
   drawWho();
+  drawUndo('undo');
   drawAnswer();
   drawLength();
   drawPlay(false);
@@ -452,10 +455,31 @@ function decide(result, player) {
   s.result = result;
   s.player = player;
   if (player) player.points++;
+  game.last = s;
   game.at++;
   if (game.at < game.songs.length) openSong(`${s.title}: ${player ? `${player.name} ` : ''}${result === 'got' ? 'got it in' : 'not guessed after'} ${secs(s.heard)}.`);
   else finish();
 }
+/** When keeping score, the last point given (or "No one got it") can be taken back. */
+function drawUndo(id) {
+  const { last, players } = game;
+  $(id).hidden = !last || !players.length;
+  if (last) $(id).textContent = last.player ? `Undo ${last.player.name}’s point` : 'Undo “No one got it”';
+}
+
+/** Take it back, and return to that song to choose again. */
+function undo() {
+  game ??= ended;
+  const s = game.last;
+  stopPlaying();
+  if (s.player) s.player.points--;
+  s.result = s.player = game.last = undefined;
+  game.at = game.songs.indexOf(s);
+  show('game');
+  openSong(`Undone. Who got ${s.title}?`, s.heard);
+}
+$('undo').addEventListener('click', undo);
+$('undo-last').addEventListener('click', undo);
 $('got').addEventListener('click', () => decide('got'));
 $('gave-up').addEventListener('click', () => decide('missed'));
 $('no-one').addEventListener('click', () => decide('missed'));
@@ -482,6 +506,8 @@ function finish() {
     li.append(title, artist, result);
     return li;
   }));
+  drawUndo('undo-last');
+  ended = game;
   game = null;
   show('results');
 }
