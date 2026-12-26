@@ -80,7 +80,7 @@ export default {
     'title.see': 'Mira el vídeo',
     'secs.one': '{n} segundo',
     'secs.other': '{n} segundos',
-    'heard': 'Han sonado {time}',
+    'heard': 'Escuchado hasta ahora: {time}',
     'heard.none': 'Aún no ha sonado nada',
     'play': 'Poner {time}',
     'stop': 'Parar',
