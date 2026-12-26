@@ -14,6 +14,10 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
+/* Set by index.html until i18n.js has put the page into the reader's language. If it never
+   does, show the English after all. */
+.translating body { visibility: hidden; animation: reveal 0s 2s forwards; }
+@keyframes reveal { to { visibility: visible; } }
 body { margin: 0; min-block-size: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); }
 h1, h2, p { margin: 0; }
 h1 { font-size: clamp(1.8rem, 5vw, 2.7rem); line-height: 1.1; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; }
@@ -45,7 +49,7 @@ footer { padding-block: 1rem 1.5rem; }
 .field { margin-block-end: 1.5rem; }
 .field > label { display: block; font-weight: 700; margin-block-end: .35rem; }
 input, select, textarea, button { font: inherit; font-size: max(1rem, 1em); color: inherit; }
-input, textarea { inline-size: 100%; min-block-size: 48px; padding: .6rem .8rem; border: 1.5px solid var(--line); border-radius: 10px; background: var(--card); }
+input, textarea, select { inline-size: 100%; min-block-size: 48px; padding: .6rem .8rem; border: 1.5px solid var(--line); border-radius: 10px; background: var(--card); }
 textarea { resize: vertical; }
 .numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); align-items: end; gap: 0 1rem; }
 .error { color: var(--bad); font-weight: 600; }
@@ -146,6 +150,9 @@ dialog h2 { margin-block-end: 1rem; }
 dialog h2:focus { outline: none; }
 .padless { padding: 0; } /* so that a click on the edge isn't taken for one outside */
 .about { padding: 1.5rem; }
+#offline { margin-block: 0 1.5rem; padding: .7rem 1rem; border-inline-start: 4px solid var(--leader); border-radius: 6px; background: var(--card); font-weight: 600; }
+#install-tip { margin-block-start: 1.2rem; }
+#install { margin-inline-end: .5rem; }
 .appearance { border: 0; padding: 0; margin: 0; }
 .appearance legend { padding: 0; margin-block-end: .4rem; font-weight: 700; }
 .segmented { display: flex; gap: .2rem; padding: .25rem; border-radius: 12px; background: var(--bg); }
@@ -158,7 +165,7 @@ dialog h2:focus { outline: none; }
 .about ol, .about ul { margin: .7rem 0; padding-inline-start: 1.4rem; }
 .about li { margin-block-end: .5rem; }
 .about .btn { margin-block-start: 1.2rem; }
-dialog input, dialog textarea { background: var(--bg); }
+dialog input, dialog textarea, dialog select { background: var(--bg); }
 
 @media (max-width: 48rem) {
   .top { gap: .5rem; }

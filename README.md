@@ -16,6 +16,10 @@ The link-preview image is rendered from `build/og/card.html` with `bash build/og
 - `listen.js` tells when the tab is making a sound, so silence isn't counted (Chrome and Edge)
 - `store.js` what's saved in the browser, and reading pasted links
 - `app.js` the three screens: set up, play, results
+- `languages/` the text in English, French, Spanish and German, used through `i18n.js`. After changing any text, run
+  `node build/check-i18n.mjs`
+- `sw.js` and `manifest.webmanifest` make it installable, and let it open offline. Songs still need the internet.
+  A new file must be added to the list in `sw.js`. `bash build/icons/render.sh` renders the icons
 
 Why YouTube: Spotify's developer policy bans games, and Apple's and Deezer's terms have similar limits.
 YouTube's rules say the video can't be hidden or covered, and it shows the title, so the
@@ -33,7 +37,7 @@ mco.dev and `YOUTUBE_API_KEY` is set.
 
 ## Tests
 
-`npm ci && npx playwright install chromium` once, then `npm test`. The tests play through 12 user journeys in a real
+`npm ci && npx playwright install chromium` once, then `npm test`. The tests play through 14 user journeys in a real
 browser, with YouTube, SponsorBlock and the song search replaced by pretend ones. See [CLAUDE.md](CLAUDE.md).
 
 ## License

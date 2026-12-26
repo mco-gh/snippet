@@ -1,3 +1,4 @@
+import { languagePicker, locale, num, startLanguage, t, tn } from './i18n.js';
 import { GENRES } from './songs.js';
 import { read, write, parseLinks } from './store.js';
 import { SnippetPlayer, lookUp } from './player.js';
@@ -5,10 +6,13 @@ import { Listener, canListen } from './listen.js';
 import { musicStart } from './skip.js';
 
 const $ = (id) => document.getElementById(id);
-const secs = (n) => `${+n.toFixed(1)} ${+n.toFixed(1) === 1 ? 'second' : 'seconds'}`;
+startLanguage('snippet:lang');
+
+const secs = (n) => tn('secs', tenths(n));
+const points = (n) => tn('points', n);
 const clock = (n) => { // 0:07, or 0:07.4
-  const t = Math.round(n * 10);
-  return `${Math.floor(t / 600)}:${String(Math.floor(t / 10) % 60).padStart(2, '0')}${t % 10 ? `.${t % 10}` : ''}`;
+  const all = Math.round(n * 10), part = all % 10;
+  return `${Math.floor(all / 600)}:${String(Math.floor(all / 10) % 60).padStart(2, '0')}${part ? num(part / 10).slice(1) : ''}`;
 };
 const shuffle = (list) => {
   const a = [...list];
@@ -26,6 +30,9 @@ const starts = read('starts', {}); // video id -> where its music begins, in sec
 
 // ───── Setting up ─────
 const allGenres = () => [...GENRES, ...mine, ...found];
+/** What a genre is called on screen. The built-in ones are translated. */
+const called = (g) => (GENRES.includes(g) ? t(`genre.${g.name}`) : g.name);
+const names = (g) => [g.name, called(g)].map((name) => name.toLowerCase());
 
 function show(id) {
   for (const s of ['setup', 'game', 'results']) $(s).hidden = s !== id;
@@ -35,7 +42,7 @@ function show(id) {
 
 function drawGenres() {
   const typed = keywords();
-  const shown = allGenres().filter((g) => g.name.toLowerCase().includes(typed.toLowerCase()));
+  const shown = allGenres().filter((g) => names(g).some((name) => name.includes(typed.toLowerCase())));
   if (shown.length && !shown.some((g) => g.name === settings.genre)) settings.genre = shown[0].name;
   $('genres').replaceChildren(...shown.map((g) => {
     const box = document.createElement('div');
@@ -44,14 +51,14 @@ function drawGenres() {
     const radio = Object.assign(document.createElement('input'), { type: 'radio', name: 'genre', value: g.name, checked: g.name === settings.genre });
     radio.addEventListener('change', () => { settings.genre = g.name; });
     const size = document.createElement('small');
-    size.textContent = g.playlist ? 'playlist' : `${(g.songs ?? g.videos).length} songs`;
-    label.append(radio, g.name, size);
+    size.textContent = g.playlist ? t('playlist') : tn('songs', (g.songs ?? g.videos).length);
+    label.append(radio, called(g), size);
     box.append(label);
     if (mine.includes(g) || found.includes(g)) {
       const remove = Object.assign(document.createElement('button'), { type: 'button', textContent: '✕' });
-      remove.setAttribute('aria-label', `Remove ${g.name}`);
+      remove.setAttribute('aria-label', t('remove', { name: g.name }));
       remove.addEventListener('click', () => {
-        if (mine.includes(g) && !confirm(`Remove ${g.name} from your genres?`)) return;
+        if (mine.includes(g) && !confirm(t('remove.sure', { name: g.name }))) return;
         mine = mine.filter((x) => x !== g);
         found = found.filter((x) => x !== g);
         write('genres', mine);
@@ -62,18 +69,18 @@ function drawGenres() {
     return box;
   }));
   $('find').hidden = !typed || Boolean(named(typed));
-  $('find').textContent = `Find “${typed}” songs`;
+  $('find').textContent = t('find', { name: typed });
   $('no-genre').hidden = true;
   $('genre-error').textContent = $('find-status').textContent = '';
 }
 
 const keywords = () => $('genre-search').value.trim().replace(/\s+/g, ' ');
-const named = (name) => allGenres().find((g) => g.name.toLowerCase() === name.toLowerCase());
-
-const WHY_NOT = {
-  429: 'Today’s searches are used up. They start again at midnight, Pacific time.',
-  503: 'Searching isn’t switched on yet.',
+const named = (name) => {
+  const wanted = name.toLowerCase(), all = allGenres();
+  return all.find((g) => g.name.toLowerCase() === wanted) ?? all.find((g) => names(g).includes(wanted));
 };
+
+const whyNot = (status) => (status === 429 ? t('find.used') : status === 503 ? t('find.off') : t('find.failed'));
 let searching = null;
 
 /** Look for songs that match the keywords, and choose them as the genre. True if there are any. */
@@ -83,18 +90,18 @@ async function findGenre() {
   const stop = searching = new AbortController();
   $('no-genre').hidden = true;
   $('genre-error').textContent = '';
-  $('find-status').textContent = `Looking for “${name}” songs on YouTube…`;
+  $('find-status').textContent = t('find.busy', { name });
   let problem = '';
   try {
     const res = await fetch(`/api/songs?${new URLSearchParams({ q: name.toLowerCase() })}`, { signal: AbortSignal.any([stop.signal, AbortSignal.timeout(25000)]) });
-    if (!res.ok) problem = WHY_NOT[res.status] ?? 'The search didn’t work. Try again in a moment.';
+    if (!res.ok) problem = whyNot(res.status);
     else {
       const { songs } = await res.json();
       if (songs.length) found.push({ name, songs: songs.map((s) => [s.id, s.title, s.artist]) });
-      else problem = `No songs found for “${name}”. Try other words.`;
+      else problem = t('find.none', { name });
     }
   } catch {
-    problem = 'The search didn’t work. Check your connection and try again.';
+    problem = t('find.connection');
   }
   if (searching !== stop) return false; // they've typed something else since
   searching = null;
@@ -102,7 +109,7 @@ async function findGenre() {
     settings.genre = name;
     $('genre-search').value = '';
     drawGenres();
-    $('find-status').textContent = `Found ${found.at(-1).songs.length} “${name}” songs.`;
+    $('find-status').textContent = tn('found', found.at(-1).songs.length, { name });
     return true;
   }
   $('find-status').textContent = '';
@@ -134,8 +141,8 @@ $('genre-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const name = $('new-name').value.trim();
   const links = parseLinks($('new-links').value);
-  const taken = allGenres().some((g) => g.name.toLowerCase() === name.toLowerCase());
-  const problem = !name ? 'Give the genre a name.' : taken ? `You already have ${name}. Choose another name.` : links.error;
+  const taken = Boolean(named(name));
+  const problem = !name ? t('new.unnamed') : taken ? t('new.taken', { name }) : links.error;
   if (problem) {
     $('genre-form-error').textContent = problem;
     $(!name || taken ? 'new-name' : 'new-links').focus();
@@ -154,7 +161,7 @@ function drawPlayers() {
   $('players').replaceChildren(...settings.players.map((name) => {
     const li = document.createElement('li');
     const remove = Object.assign(document.createElement('button'), { type: 'button', textContent: '✕' });
-    remove.setAttribute('aria-label', `Remove ${name}`);
+    remove.setAttribute('aria-label', t('remove', { name }));
     remove.addEventListener('click', () => {
       settings.players = settings.players.filter((p) => p !== name);
       write('settings', settings);
@@ -172,7 +179,7 @@ function addPlayer() {
   $('player-error').textContent = '';
   if (!name) return true;
   if (settings.players.some((p) => p.toLowerCase() === name.toLowerCase())) {
-    $('player-error').textContent = `${name} is already playing. Use another name.`;
+    $('player-error').textContent = t('players.taken', { name });
     $('player').focus();
     return false;
   }
@@ -224,25 +231,25 @@ const song = () => game.songs[game.at];
 /** The host's own start for a song wins, then the one SponsorBlock has. */
 const startOf = (s) => starts[s.id] ?? (settings.skip ? s.music : 0) ?? 0;
 
-const WAITING = 'Silence: not counting…';
+const waiting = () => $('status').textContent === t('silence.waiting');
 const player = new SnippetPlayer({
   progress(played) {
     const s = song();
     // Counted once the song really starts, so an ad or a slow connection isn't.
-    if ($('status').textContent === WAITING) $('status').textContent = '';
+    if (waiting()) $('status').textContent = '';
     if (s.heard < game.length) { s.heard = game.length; drawLength(); }
     $('head').style.setProperty('--at', played / game.length);
   },
-  silence() { if ($('status').textContent !== WAITING) $('status').textContent = WAITING; },
-  noSound() { $('status').textContent = 'No sound for 30 seconds, so it stopped. Check that the video isn’t muted.'; },
-  stopped() { drawPlay(false); if ($('status').textContent === WAITING) $('status').textContent = ''; },
-  error() { if (game && !$('game').hidden) swap('YouTube won’t play that video here, so it was swapped for another.'); },
+  silence() { if (!waiting()) $('status').textContent = t('silence.waiting'); },
+  noSound() { $('status').textContent = t('silence.long'); },
+  stopped() { drawPlay(false); if (waiting()) $('status').textContent = ''; },
+  error() { if (game && !$('game').hidden) swap(t('swapped.blocked')); },
 });
 
 async function startGame(genre) {
   const thisGame = game = { genre, songs: [], spare: [], at: 0, length: settings.seconds, players: settings.players.map((name) => ({ name, points: 0 })) };
   show('game');
-  $('game-title').textContent = 'Getting the songs…';
+  $('game-title').textContent = t('getting');
   $('answer-title').textContent = $('answer-artist').textContent = $('status').textContent = '';
   document.querySelector('.controls').hidden = $('so-far').hidden = true;
   try {
@@ -251,12 +258,12 @@ async function startGame(genre) {
     let songs = genre.songs?.map(([id, title, artist]) => ({ id, title, artist }));
     songs ??= (genre.videos ?? await player.playlist(genre.playlist)).map((id) => ({ id }));
     if (game !== thisGame) return;
-    if (!songs.length) throw new Error('That playlist has no songs.');
+    if (!songs.length) throw new Error(t('yt.empty'));
     songs = shuffle(songs);
     game.songs = songs.slice(0, settings.count);
     game.spare = songs.slice(settings.count);
     document.querySelector('.controls').hidden = false;
-    openSong(songs.length < settings.count ? `${genre.name} has ${songs.length} songs, so this game has ${songs.length}.` : '');
+    openSong(songs.length < settings.count ? t('few', { name: called(genre), n: num(songs.length) }) : '');
   } catch (err) {
     if (game !== thisGame) return;
     game = null;
@@ -274,22 +281,24 @@ function openSong(message = '', heard = 0) {
   player.cue(s.id, startOf(s));
   findMusic(s);
   findMusic(game.songs[game.at + 1]); // so it's ready in time
-  $('game-title').textContent = `Song ${game.at + 1} of ${game.songs.length}`;
   $('status').textContent = message;
-  drawWho();
-  drawUndo('undo');
-  drawSoFar();
-  drawAnswer();
-  drawLength();
+  drawSong();
   drawPlay(false);
   $('play').focus({ preventScroll: true });
   if (!s.title) {
-    lookUp(s.id).catch(() => ({ title: 'Title not available', artist: 'See the video' }))
+    lookUp(s.id).catch(() => ({ title: t('title.none'), artist: t('title.see') }))
       .then((found) => { Object.assign(s, found); if (game?.songs[game.at] === s) drawAnswer(); });
   }
 }
 
-const points = (n) => `${n} ${n === 1 ? 'point' : 'points'}`;
+function drawSong() {
+  $('game-title').textContent = t('song.at', { n: num(game.at + 1), total: num(game.songs.length) });
+  drawWho();
+  drawUndo('undo', game);
+  drawSoFar();
+  drawAnswer();
+  drawLength();
+}
 
 /** When keeping score, a button for each player takes the place of "They got it". */
 function drawWho() {
@@ -307,7 +316,7 @@ function drawWho() {
 }
 
 function drawAnswer() {
-  $('answer-title').textContent = song().title ?? 'Looking up the title…';
+  $('answer-title').textContent = song().title ?? t('title.busy');
   $('answer-artist').textContent = song().artist ?? '';
 }
 
@@ -316,11 +325,11 @@ function drawLength() {
   $('tape').style.setProperty('--len', length);
   $('tape').style.setProperty('--span', Math.max(10, Math.ceil(length * 1.25)));
   $('head').style.setProperty('--at', 0);
-  $('length').textContent = song().heard ? `Heard ${secs(song().heard)} so far` : 'Nothing heard yet';
+  $('length').textContent = song().heard ? t('heard', { time: secs(song().heard) }) : t('heard.none');
   // Each step is as long as the first snippet: 0.3, 0.6, 0.9...
-  $('play-more').textContent = `Add ${secs(settings.seconds)} and play`;
+  $('play-more').textContent = t('more', { time: secs(settings.seconds) });
   $('play-more').disabled = length >= LONGEST;
-  $('less').textContent = `Take off ${secs(settings.seconds)}`;
+  $('less').textContent = t('less', { time: secs(settings.seconds) });
   $('less').disabled = tenths(length - settings.seconds) < SHORTEST;
   for (const button of document.querySelectorAll('#who button, #verdict button')) button.disabled = !song().heard;
   drawStart();
@@ -331,15 +340,15 @@ function drawStart() {
   $('start-at').textContent = clock(startOf(s));
   $('reset-start').hidden = !moved;
   $('skip-now').textContent = !settings.skip ? ''
-    : moved ? 'You’ve set this song’s start yourself, so that’s used.'
+    : moved ? t('skip.yours')
       : s.music === undefined ? ''
-        : s.music ? `This song’s music starts at ${clock(s.music)}.` : 'Nobody has marked an opening to skip in this song.';
+        : s.music ? t('skip.at', { time: clock(s.music) }) : t('skip.none');
 }
 
 let playing = false;
 function drawPlay(on) {
   playing = on;
-  $('play').textContent = on ? 'Stop' : `Play ${secs(game?.length ?? settings.seconds)}`;
+  $('play').textContent = on ? t('stop') : t('play', { time: secs(game?.length ?? settings.seconds) });
 }
 
 let turn = 0; // goes up with each play or stop, so a play that was waiting knows it's been overtaken
@@ -349,7 +358,7 @@ async function playSnippet() {
   drawLength();
   drawPlay(true);
   if (settings.skip && s.music === undefined && starts[s.id] === undefined) {
-    $('status').textContent = 'Finding where the music starts…';
+    $('status').textContent = t('music.finding');
     await findMusic(s);
     if (mine !== turn) return;
   }
@@ -412,9 +421,6 @@ $('skip').addEventListener('change', () => {
 });
 
 $('silence').disabled = !canListen;
-$('silence-help').textContent = canListen
-  ? 'Your browser will ask to share this tab, so Snippet can tell when there’s sound. It only measures loudness, and nothing is recorded or sent.'
-  : 'This needs Chrome or Edge on a computer.';
 $('silence').addEventListener('change', async () => {
   stopPlaying();
   $('status').textContent = '';
@@ -426,13 +432,13 @@ $('silence').addEventListener('change', async () => {
       stopPlaying();
       player.listener = null;
       $('silence').checked = false;
-      $('status').textContent = 'You stopped sharing the tab, so silence counts again.';
+      $('status').textContent = t('silence.ended');
     });
     player.listener = listener;
-    $('status').textContent = 'Silence won’t be counted from now on.';
+    $('status').textContent = t('silence.on');
   } catch (err) {
     $('silence').checked = false;
-    $('status').textContent = err.name === 'NotAllowedError' ? 'The tab wasn’t shared, so silence still counts.' : err.message;
+    $('status').textContent = err.name === 'NotAllowedError' ? t('silence.refused') : err.message;
   } finally { $('silence').disabled = false; }
 });
 
@@ -444,10 +450,10 @@ function swap(message) {
   }
   // Nothing left to swap in: play one song fewer.
   game.songs.splice(game.at, 1);
-  if (game.at < game.songs.length) openSong('There are no more songs in this genre, so that one was dropped.');
+  if (game.at < game.songs.length) openSong(t('dropped'));
   else finish();
 }
-$('swap').addEventListener('click', () => { stopPlaying(); swap('Swapped for another song.'); });
+$('swap').addEventListener('click', () => { stopPlaying(); swap(t('swapped')); });
 
 /** Note how the song went, and who guessed it if there are players. Then go straight on to the next one. */
 function decide(result, player) {
@@ -458,14 +464,13 @@ function decide(result, player) {
   if (player) player.points++;
   game.last = s;
   game.at++;
-  if (game.at < game.songs.length) openSong(`${s.title}: ${player ? `${player.name} ` : ''}${result === 'got' ? 'got it in' : 'not guessed after'} ${secs(s.heard)}.`);
+  if (game.at < game.songs.length) openSong(t(player ? 'went.by' : result === 'got' ? 'went.got' : 'went.missed', { title: s.title, name: player?.name, time: secs(s.heard) }));
   else finish();
 }
 /** When keeping score, the last point given (or "No one got it") can be taken back. */
-function drawUndo(id) {
-  const { last, players } = game;
+function drawUndo(id, { last, players }) {
   $(id).hidden = !last || !players.length;
-  if (last) $(id).textContent = last.player ? `Undo ${last.player.name}’s point` : 'Undo “No one got it”';
+  if (last) $(id).textContent = last.player ? t('undo.point', { name: last.player.name }) : t('undo.none');
 }
 
 /** Take it back, and return to that song to choose again. */
@@ -477,7 +482,7 @@ function undo() {
   s.result = s.player = game.last = undefined;
   game.at = game.songs.indexOf(s);
   show('game');
-  openSong(`Undone. Who got ${s.title}?`, s.heard);
+  openSong(t('undone', { title: s.title }), s.heard);
 }
 $('undo').addEventListener('click', undo);
 $('undo-last').addEventListener('click', undo);
@@ -497,7 +502,7 @@ function tally({ songs }) {
   const played = songs.filter((s) => s.result);
   const got = played.filter((s) => s.result === 'got');
   const best = got.length ? got.reduce((a, b) => (b.heard < a.heard ? b : a)) : null;
-  return { played, guessed: `${got.length} of ${played.length} guessed`, quickest: best && `Quickest: ${best.title}, in ${secs(best.heard)}.` };
+  return { played, guessed: t('guessed', { n: num(got.length), total: num(played.length) }), quickest: best && t('quickest', { title: best.title, time: secs(best.heard) }) };
 }
 
 function songRow(s) {
@@ -505,7 +510,7 @@ function songRow(s) {
   const title = Object.assign(document.createElement('b'), { textContent: s.title });
   const got = s.result === 'got';
   const result = Object.assign(document.createElement('em'), {
-    textContent: !got ? 'Not guessed' : s.player ? `${s.player.name}, ${secs(s.heard)}` : secs(s.heard),
+    textContent: !got ? t('missed') : s.player ? t('row.by', { name: s.player.name, time: secs(s.heard) }) : secs(s.heard),
     className: got ? 'hit' : '',
   });
   li.append(title, ...spans(s.artist), result);
@@ -533,32 +538,65 @@ function drawSoFar() {
 
 function finish() {
   stopPlaying();
-  const { played, guessed, quickest } = tally(game);
-  const { players } = game;
-  if (!played.length) { game = null; show('setup'); $('genre-error').textContent = 'None of those songs could be played. Try another genre.'; return; }
+  if (!tally(game).played.length) { game = null; show('setup'); $('genre-error').textContent = t('yt.unplayable'); return; }
+  for (const id of ['so-far-summary', 'so-far-scores', 'so-far-songs']) $(id).replaceChildren();
+  ended = game;
+  game = null;
+  drawResults();
+  show('results');
+}
+
+function drawResults() {
+  const { players } = ended, { played, guessed, quickest } = tally(ended);
   $('results-title').textContent = guessed;
-  $('results-lede').textContent = quickest ?? 'A tough set. Try starting with more seconds.';
+  $('results-lede').textContent = quickest ?? t('tough');
   $('results-list').replaceChildren(...played.map(songRow));
   $('scores').hidden = $('songs-title').hidden = !players.length;
   $('scores').replaceChildren(...scoreRows(players));
   if (players.length) announce(players, played.length);
-  for (const id of ['so-far-summary', 'so-far-scores', 'so-far-songs']) $(id).replaceChildren();
-  drawUndo('undo-last');
-  ended = game;
-  game = null;
-  show('results');
+  drawUndo('undo-last', ended);
 }
 
 /** Say who won. */
 function announce(players, songs) {
   const top = Math.max(...players.map((p) => p.points));
   const winners = players.filter((p) => p.points === top).map((p) => p.name);
-  const names = new Intl.ListFormat('en-GB').format(winners);
-  $('results-title').textContent = !top ? 'No one scored' : winners.length > 1 ? `${names} tie` : `${names} wins!`;
-  if (top) $('results-lede').textContent = `${points(top)}${winners.length > 1 ? ' each' : ''} from ${songs} ${songs === 1 ? 'song' : 'songs'}. ${$('results-lede').textContent}`;
+  const tied = winners.length > 1;
+  $('results-title').textContent = !top ? t('no.score') : tied ? t('tie', { names: new Intl.ListFormat(locale()).format(winners) }) : t('won', { name: winners[0] });
+  if (top) $('results-lede').textContent = `${t(tied ? 'lead.each' : 'lead', { points: points(top), songs: tn('songs', songs) })} ${$('results-lede').textContent}`;
 }
 $('again').addEventListener('click', () => show('setup'));
 
 for (const k of ['count', 'seconds']) $(k).value = settings[k];
-drawPlayers();
-drawGenres();
+
+// ───── Installing, and being offline ─────
+// iPhone and iPad: Safari has no install API, so show how to do it by hand.
+const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (ios && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches) $('install-tip').hidden = false;
+let installEvent = null;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; $('install').hidden = false; });
+$('install').addEventListener('click', async () => {
+  if (!installEvent) return;
+  installEvent.prompt();
+  await installEvent.userChoice;
+  installEvent = null;
+  $('install').hidden = true;
+});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+
+const drawOffline = () => { $('offline').hidden = navigator.onLine; };
+for (const change of ['online', 'offline']) addEventListener(change, drawOffline);
+drawOffline();
+
+// ───── Go ─────
+/** Draw the text that isn't in index.html, at the start and when the language changes. */
+function drawText() {
+  drawPlayers();
+  drawGenres();
+  $('player-error').textContent = '';
+  $('silence-help').textContent = canListen ? t('silence.help') : t('silence.needs');
+  if (game?.songs.length) { $('status').textContent = ''; drawSong(); drawPlay(playing); }
+  if (!$('results').hidden) drawResults();
+}
+languagePicker($('lang'), drawText);
+drawText();

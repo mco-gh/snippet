@@ -1,5 +1,6 @@
 // The YouTube player, and playing just the first few seconds of a song with it.
 // YouTube's rules: the player must stay visible, at least 200x200, with nothing drawn over it.
+import { t } from './i18n.js';
 
 let api = null;
 function loadApi() {
@@ -7,7 +8,7 @@ function loadApi() {
     window.onYouTubeIframeAPIReady = () => resolve(window.YT);
     const script = document.createElement('script');
     script.src = 'https://www.youtube.com/iframe_api';
-    script.onerror = () => { api = null; script.remove(); reject(new Error('Couldn’t reach YouTube. Check your connection and try again.')); };
+    script.onerror = () => { api = null; script.remove(); reject(new Error(t('yt.offline'))); };
     document.head.append(script);
   });
   return api;
@@ -30,7 +31,7 @@ export class SnippetPlayer {
     if (this.#yt) return;
     const YT = await loadApi();
     this.#yt = await new Promise((resolve, reject) => {
-      const slow = setTimeout(() => reject(new Error('YouTube’s player didn’t start. An ad or privacy blocker may be stopping it.')), 20000);
+      const slow = setTimeout(() => reject(new Error(t('yt.slow'))), 20000);
       const player = new YT.Player(element, {
         width: '100%', height: '100%',
         playerVars: { playsinline: 1, rel: 0, origin: location.origin },
@@ -39,7 +40,7 @@ export class SnippetPlayer {
           onStateChange: ({ data }) => this.#changed(data),
           onError: ({ data }) => {
             this.#clear();
-            if (this.#waiting) this.#waiting.reject(new Error('YouTube couldn’t open that playlist. It needs to be public or unlisted.'));
+            if (this.#waiting) this.#waiting.reject(new Error(t('yt.private')));
             else this.on.error(data);
           },
         },
@@ -51,7 +52,7 @@ export class SnippetPlayer {
   async playlist(list) {
     try {
       await new Promise((resolve, reject) => {
-        const slow = setTimeout(() => reject(new Error('YouTube didn’t send that playlist. It needs to be public or unlisted.')), 12000);
+        const slow = setTimeout(() => reject(new Error(t('yt.unsent'))), 12000);
         this.#waiting = { resolve: () => { clearTimeout(slow); resolve(); }, reject: (err) => { clearTimeout(slow); reject(err); } };
         this.#yt.cuePlaylist({ listType: 'playlist', list });
       });

@@ -1,5 +1,6 @@
 // What's kept in this browser: the host's settings, the genres they added from a playlist,
 // and where each song starts. Genres found by searching aren't kept.
+import { t } from './i18n.js';
 
 const KEY = 'snippet:';
 
@@ -21,10 +22,10 @@ export function parseLinks(text) {
   const list = parts.map((p) => p.match(LIST)?.[1]).find(Boolean);
   // One link that names a playlist means the playlist, even if it also names a song in it.
   if (list && parts.length === 1) {
-    if (/^(RD|UL|WL|LL)/.test(list)) return { error: 'YouTube makes that kind of list for each viewer, so it can’t be shared here. Paste an ordinary playlist (its link has “list=PL”).' };
+    if (/^(RD|UL|WL|LL)/.test(list)) return { error: t('links.mix') };
     return { playlist: list };
   }
-  if (list && !videos.length) return { error: 'Paste one playlist at a time.' };
+  if (list && !videos.length) return { error: t('links.two') };
   if (videos.length) return { videos };
-  return { error: 'No YouTube links found. Paste a playlist link, or song links one per line.' };
+  return { error: t('links.none') };
 }

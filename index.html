@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Snippet: guess the song from a few seconds</title>
+  <title data-i18n="title">Snippet: guess the song from a few seconds</title>
   <meta name="description" content="Pick a genre, play a second or two of each song, and see how little your friends need to guess it.">
   <link rel="canonical" href="https://mco.dev/snippet/">
   <meta property="og:type" content="website">
@@ -19,7 +19,13 @@
   <meta name="color-scheme" content="light">
   <script>
     try { document.querySelector('meta[name="color-scheme"]').content = JSON.parse(localStorage.getItem('snippet:scheme')) ?? 'light'; } catch {}
+    // In another language, keep the English text out of sight until i18n.js has replaced it.
+    try { if (!/^"?en/i.test(new URLSearchParams(location.search).get('lang') ?? localStorage.getItem('snippet:lang') ?? navigator.language)) document.documentElement.classList.add('translating'); } catch {}
   </script>
+  <meta name="theme-color" content="#eaf0ec" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#101b1a" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./app.js"></script>
@@ -27,64 +33,65 @@
 <body>
   <header class="top">
     <div>
-      <a class="brand" href="./"><img src="./icon.svg" alt="" width="34" height="34">Snippet</a>
-      <p class="credit"><span>Made with ❤️ by <a href="https://mco.dev/about" translate="no">Marc</a></span><span class="credit-links"><a class="apps-link" href="https://mco.dev/apps/"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>All apps</a><a class="apps-link" href="https://mco.dev/privacy/#snippet" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l7 2.6v5.4c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6.1z"/></svg>Privacy</a></span></p>
+      <a class="brand" href="./"><img src="./icon.svg" alt="" width="34" height="34"><span translate="no">Snippet</span></a>
+      <p class="credit"><span data-i18n-link="credit">Made with ❤️ by <a href="https://mco.dev/about" translate="no">Marc</a></span><span class="credit-links"><a class="apps-link" href="https://mco.dev/apps/"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span data-i18n="nav.apps">All apps</span></a><a class="apps-link" href="https://mco.dev/privacy/#snippet" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l7 2.6v5.4c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6.1z"/></svg><span data-i18n="nav.privacy">Privacy</span></a></span></p>
     </div>
     <div class="tools">
-      <button type="button" class="icon-btn" id="info" aria-label="How to play" title="How to play"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.75" r="0.6" fill="currentColor"/></svg></button>
-      <a class="icon-btn" href="https://github.com/mco-gh/snippet" target="_blank" rel="noopener" aria-label="Source code on GitHub" title="Source code on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true" class="gh"><path d="M12 2.5a9.5 9.5 0 0 0-3 18.52c.48.09.65-.2.65-.46v-1.6c-2.64.57-3.2-1.27-3.2-1.27-.43-1.1-1.06-1.4-1.06-1.4-.86-.59.07-.58.07-.58.95.07 1.45.98 1.45.98.85 1.45 2.22 1.03 2.76.79.09-.62.33-1.03.6-1.27-2.11-.24-4.33-1.05-4.33-4.7 0-1.04.37-1.89.98-2.55-.1-.24-.42-1.21.09-2.52 0 0 .8-.26 2.61.97a9.1 9.1 0 0 1 4.76 0c1.81-1.23 2.6-.97 2.6-.97.52 1.31.2 2.28.1 2.52.61.66.98 1.51.98 2.55 0 3.66-2.23 4.46-4.35 4.7.34.29.65.87.65 1.76v2.6c0 .26.17.56.66.46A9.5 9.5 0 0 0 12 2.5z"/></svg></a>
-      <button type="button" class="icon-btn" id="open-settings" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4.5v5M6 14.5v5"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
+      <button type="button" class="icon-btn" id="info" aria-label="How to play" data-i18n-label="about" title="How to play" data-i18n-title="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.75" r="0.6" fill="currentColor"/></svg></button>
+      <a class="icon-btn" href="https://github.com/mco-gh/snippet" target="_blank" rel="noopener" aria-label="Source code on GitHub" data-i18n-label="nav.source" title="Source code on GitHub" data-i18n-title="nav.source"><svg viewBox="0 0 24 24" aria-hidden="true" class="gh"><path d="M12 2.5a9.5 9.5 0 0 0-3 18.52c.48.09.65-.2.65-.46v-1.6c-2.64.57-3.2-1.27-3.2-1.27-.43-1.1-1.06-1.4-1.06-1.4-.86-.59.07-.58.07-.58.95.07 1.45.98 1.45.98.85 1.45 2.22 1.03 2.76.79.09-.62.33-1.03.6-1.27-2.11-.24-4.33-1.05-4.33-4.7 0-1.04.37-1.89.98-2.55-.1-.24-.42-1.21.09-2.52 0 0 .8-.26 2.61.97a9.1 9.1 0 0 1 4.76 0c1.81-1.23 2.6-.97 2.6-.97.52 1.31.2 2.28.1 2.52.61.66.98 1.51.98 2.55 0 3.66-2.23 4.46-4.35 4.7.34.29.65.87.65 1.76v2.6c0 .26.17.56.66.46A9.5 9.5 0 0 0 12 2.5z"/></svg></a>
+      <button type="button" class="icon-btn" id="open-settings" aria-label="Settings" data-i18n-label="settings" title="Settings" data-i18n-title="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4.5v5M6 14.5v5"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
     </div>
   </header>
 
   <main>
     <section id="setup" aria-labelledby="setup-title">
-      <h1 id="setup-title" tabindex="-1">How little of a song do you need?</h1>
-      <p class="lede">Play the first second or two of a song. If nobody can name it, play a little more. You’re the host, so keep this screen to yourself: it shows the answers.</p>
+      <h1 data-i18n="setup.title" id="setup-title" tabindex="-1">How little of a song do you need?</h1>
+      <p data-i18n="setup.lede" class="lede">Play the first second or two of a song. If nobody can name it, play a little more. You’re the host, so keep this screen to yourself: it shows the answers.</p>
+      <p id="offline" data-i18n="offline" hidden>You’re offline. Snippet needs the internet to play songs.</p>
 
       <form id="setup-form" novalidate>
         <div class="field">
-          <label for="genre-search">Genre</label>
-          <input id="genre-search" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" aria-describedby="genre-error" maxlength="60" placeholder="Search, such as 80s, bossa nova or movie themes">
+          <label data-i18n="genre" for="genre-search">Genre</label>
+          <input id="genre-search" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" aria-describedby="genre-error" maxlength="60" placeholder="Search, such as 80s, bossa nova or movie themes" data-i18n-placeholder="genre.example">
           <button type="button" class="btn" id="find" hidden></button>
           <p id="find-status" role="status"></p>
-          <fieldset class="genres"><legend class="visually-hidden">Choose a genre</legend><div id="genres"></div></fieldset>
+          <fieldset class="genres"><legend data-i18n="genre.choose" class="visually-hidden">Choose a genre</legend><div id="genres"></div></fieldset>
           <div id="no-genre" hidden>
-            <p>You can still use a playlist: find one on YouTube, copy its link, and add it here.</p>
-            <a id="find-playlist" class="btn" target="_blank" rel="noopener">Find playlists on YouTube</a>
-            <button type="button" class="btn" id="add-missing">Add its link</button>
+            <p data-i18n="missing">You can still use a playlist: find one on YouTube, copy its link, and add it here.</p>
+            <a data-i18n="missing.find" id="find-playlist" class="btn" target="_blank" rel="noopener">Find playlists on YouTube</a>
+            <button data-i18n="missing.add" type="button" class="btn" id="add-missing">Add its link</button>
           </div>
           <p class="error" id="genre-error" role="alert"></p>
-          <button type="button" class="link" id="add-genre">Add a genre from your own playlist</button>
+          <button data-i18n="add" type="button" class="link" id="add-genre">Add a genre from your own playlist</button>
         </div>
 
         <div class="numbers">
-          <div class="field"><label for="count">Number of songs</label><input id="count" name="count" type="number" inputmode="numeric" min="1" max="50" step="1" required></div>
-          <div class="field"><label for="seconds">Seconds to start with</label><input id="seconds" name="seconds" type="number" inputmode="decimal" min="0.1" max="60" step="0.1" required></div>
+          <div class="field"><label data-i18n="count" for="count">Number of songs</label><input id="count" name="count" type="number" inputmode="numeric" min="1" max="50" step="1" required></div>
+          <div class="field"><label data-i18n="seconds" for="seconds">Seconds to start with</label><input id="seconds" name="seconds" type="number" inputmode="decimal" min="0.1" max="60" step="0.1" required></div>
         </div>
         <div class="field players">
-          <label for="player">Players (optional)</label>
-          <p class="help" id="player-help">Add names to keep score: a point for each song guessed. With no names, you play without scores.</p>
+          <label data-i18n="players.optional" for="player">Players (optional)</label>
+          <p data-i18n="players.help" class="help" id="player-help">Add names to keep score: a point for each song guessed. With no names, you play without scores.</p>
           <div class="add-player">
             <input id="player" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" maxlength="20" aria-describedby="player-help player-error">
-            <button type="button" class="btn" id="add-player">Add player</button>
+            <button data-i18n="players.add" type="button" class="btn" id="add-player">Add player</button>
           </div>
           <p class="error" id="player-error" role="alert"></p>
-          <ul id="players" aria-label="Players"></ul>
+          <ul id="players" aria-label="Players" data-i18n-label="players"></ul>
         </div>
-        <button type="submit" class="btn primary big">Start the game</button>
+        <button data-i18n="start" type="submit" class="btn primary big">Start the game</button>
       </form>
     </section>
 
     <section id="game" aria-labelledby="game-title" hidden>
       <div class="game-head">
-        <h1 id="game-title" tabindex="-1">Song 1 of 10</h1>
-        <button type="button" class="link" id="end">End game</button>
+        <h1 id="game-title" tabindex="-1"></h1>
+        <button data-i18n="end" type="button" class="link" id="end">End game</button>
       </div>
       <div class="desk">
         <div class="screen">
           <div class="video"><div id="video"></div></div>
-          <p class="answer"><span class="only-you">Only you should see this</span><b id="answer-title"></b><span id="answer-artist"></span></p>
+          <p class="answer"><span data-i18n="only.you" class="only-you">Only you should see this</span><b id="answer-title"></b><span id="answer-artist"></span></p>
         </div>
 
         <div class="controls">
@@ -92,50 +99,50 @@
           <p class="length" id="length" aria-live="polite"></p>
 
           <div id="guessing">
-            <button type="button" class="btn primary big" id="play">Play</button>
+            <button type="button" class="btn primary big" id="play"></button>
             <div class="pair">
               <button type="button" class="btn" id="play-more"></button>
               <button type="button" class="btn" id="less"></button>
             </div>
             <div class="who" id="who" role="group" aria-labelledby="who-title" hidden>
-              <p id="who-title">Who got it?</p>
+              <p data-i18n="who" id="who-title">Who got it?</p>
               <div class="pair" id="who-players"></div>
-              <button type="button" class="btn" id="no-one">No one got it</button>
+              <button data-i18n="who.none" type="button" class="btn" id="no-one">No one got it</button>
             </div>
             <div class="pair verdict" id="verdict">
-              <button type="button" class="btn good" id="got">They got it</button>
-              <button type="button" class="btn" id="gave-up">They gave up</button>
+              <button data-i18n="got" type="button" class="btn good" id="got">They got it</button>
+              <button data-i18n="gave.up" type="button" class="btn" id="gave-up">They gave up</button>
             </div>
             <p id="status" role="status"></p>
             <button type="button" class="link" id="undo" hidden></button>
             <details>
-              <summary>Fix this song</summary>
-              <label class="check"><input type="checkbox" id="skip" aria-describedby="skip-help skip-now"> Skip to the music</label>
-              <p id="skip-help">Skips talking, story scenes and silence at the start of a video, where people have marked them on <a href="https://sponsor.ajay.app/" target="_blank" rel="noopener">SponsorBlock</a>.</p>
+              <summary data-i18n="fix">Fix this song</summary>
+              <label class="check"><input type="checkbox" id="skip" aria-describedby="skip-help skip-now"> <span data-i18n="skip">Skip to the music</span></label>
+              <p id="skip-help" data-i18n-link="skip.help">Skips talking, story scenes and silence at the start of a video, where people have marked them on <a href="https://sponsor.ajay.app/" target="_blank" rel="noopener">SponsorBlock</a>.</p>
               <p id="skip-now"></p>
-              <p class="or">You can also move the start yourself. Snippet remembers it.</p>
+              <p data-i18n="move" class="or">You can also move the start yourself. Snippet remembers it.</p>
               <div class="start">
-                <button type="button" class="btn small" data-move="-5" aria-label="Start 5 seconds earlier">−5</button>
-                <button type="button" class="btn small" data-move="-1" aria-label="Start 1 second earlier">−1</button>
-                <output id="start-at" aria-label="The snippet starts at"></output>
-                <button type="button" class="btn small" data-move="1" aria-label="Start 1 second later">+1</button>
-                <button type="button" class="btn small" data-move="5" aria-label="Start 5 seconds later">+5</button>
-                <button type="button" class="btn small" id="reset-start">Reset</button>
+                <button type="button" class="btn small" data-move="-5" aria-label="Start 5 seconds earlier" data-i18n-label="move.-5">−5</button>
+                <button type="button" class="btn small" data-move="-1" aria-label="Start 1 second earlier" data-i18n-label="move.-1">−1</button>
+                <output id="start-at" aria-label="The snippet starts at" data-i18n-label="move.at"></output>
+                <button type="button" class="btn small" data-move="1" aria-label="Start 1 second later" data-i18n-label="move.1">+1</button>
+                <button type="button" class="btn small" data-move="5" aria-label="Start 5 seconds later" data-i18n-label="move.5">+5</button>
+                <button data-i18n="move.reset" type="button" class="btn small" id="reset-start">Reset</button>
               </div>
-              <button type="button" class="btn small" id="swap">Swap for another song</button>
-              <label class="check"><input type="checkbox" id="silence" aria-describedby="silence-help"> Don’t count silence</label>
+              <button data-i18n="swap" type="button" class="btn small" id="swap">Swap for another song</button>
+              <label class="check"><input type="checkbox" id="silence" aria-describedby="silence-help"> <span data-i18n="silence">Don’t count silence</span></label>
               <p id="silence-help"></p>
             </details>
           </div>
         </div>
 
         <section class="so-far" id="so-far" aria-labelledby="so-far-title" hidden>
-          <h2 id="so-far-title">So far</h2>
+          <h2 data-i18n="so.far" id="so-far-title">So far</h2>
           <p id="so-far-summary"></p>
-          <ol class="scores" id="so-far-scores" aria-label="Scores so far"></ol>
+          <ol class="scores" id="so-far-scores" aria-label="Scores so far" data-i18n-label="so.far.scores"></ol>
           <details>
-            <summary>Songs played</summary>
-            <ol class="songs" id="so-far-songs" aria-label="Songs played"></ol>
+            <summary data-i18n="so.far.songs">Songs played</summary>
+            <ol class="songs" id="so-far-songs" aria-label="Songs played" data-i18n-label="so.far.songs"></ol>
           </details>
         </section>
       </div>
@@ -144,11 +151,11 @@
     <section id="results" aria-labelledby="results-title" hidden>
       <h1 id="results-title" tabindex="-1"></h1>
       <p class="lede" id="results-lede"></p>
-      <ol class="scores" id="scores" aria-label="Scores" hidden></ol>
-      <h2 id="songs-title" hidden>Songs</h2>
+      <ol class="scores" id="scores" aria-label="Scores" data-i18n-label="scores" hidden></ol>
+      <h2 data-i18n="results.songs" id="songs-title" hidden>Songs</h2>
       <ol class="songs" id="results-list"></ol>
       <div class="after">
-        <button type="button" class="btn primary big" id="again">New game</button>
+        <button data-i18n="again" type="button" class="btn primary big" id="again">New game</button>
         <button type="button" class="link" id="undo-last" hidden></button>
       </div>
     </section>
@@ -156,52 +163,55 @@
 
   <dialog id="about" class="padless" aria-labelledby="about-title">
     <div class="about">
-      <h2 id="about-title" tabindex="-1" autofocus>How to play</h2>
-      <p>One person hosts and everyone else listens. Turn the host’s screen away from the players, because the video shows the answer.</p>
+      <h2 data-i18n="about" id="about-title" tabindex="-1" autofocus>How to play</h2>
+      <p data-i18n="about.host">One person hosts and everyone else listens. Turn the host’s screen away from the players, because the video shows the answer.</p>
       <ol>
-        <li>Choose a genre, or type any keywords to find songs on YouTube. Then set how many songs to play and how many seconds to start with.</li>
-        <li>Play the snippet. If nobody can name the song, add more and play it again. Each step adds the same number of seconds you started with.</li>
-        <li>Press <b>They got it</b> or <b>They gave up</b>, and the next song comes up. At the end you’ll see how many seconds each song took.</li>
-        <li>To compete, add the players’ names before you start. During the game, press the name of whoever guessed the song, or <b>No one got it</b>. Each song is worth a point, and the scores come up at the end. If you press the wrong name, <b>Undo</b> takes the point back and returns to that song.</li>
+        <li data-i18n="about.1">Choose a genre, or type any keywords to find songs on YouTube. Then set how many songs to play and how many seconds to start with.</li>
+        <li data-i18n="about.2">Play the snippet. If nobody can name the song, add more and play it again. Each step adds the same number of seconds you started with.</li>
+        <li data-i18n-html="about.3">Press <b>They got it</b> or <b>They gave up</b>, and the next song comes up. At the end you’ll see how many seconds each song took.</li>
+        <li data-i18n-html="about.4">To compete, add the players’ names before you start. During the game, press the name of whoever guessed the song, or <b>No one got it</b>. Each song is worth a point, and the scores come up at the end. If you press the wrong name, <b>Undo</b> takes the point back and returns to that song.</li>
       </ol>
-      <h3>Good to know</h3>
+      <h3 data-i18n="about.know">Good to know</h3>
       <ul>
-        <li>Many videos open with talking or a story scene. Snippet skips to the music when it knows where that is. If it gets one wrong, use <b>Fix this song</b> to move the start or swap the song. <b>Don’t count silence</b> is there too: the seconds then only run while there’s sound (Chrome or Edge on a computer).</li>
-        <li>If YouTube shows an ad, let it finish, then play the snippet again.</li>
-        <li>Genres you find by searching last until you close or reload the page. Ones you add from your own playlist are saved in this browser.</li>
+        <li data-i18n-html="about.skip">Many videos open with talking or a story scene. Snippet skips to the music when it knows where that is. If it gets one wrong, use <b>Fix this song</b> to move the start or swap the song. <b>Don’t count silence</b> is there too: the seconds then only run while there’s sound (Chrome or Edge on a computer).</li>
+        <li data-i18n="about.ads">If YouTube shows an ad, let it finish, then play the snippet again.</li>
+        <li data-i18n="about.saved">Genres you find by searching last until you close or reload the page. Ones you add from your own playlist are saved in this browser.</li>
       </ul>
-      <p class="help">Uses SponsorBlock data from <a href="https://sponsor.ajay.app/" target="_blank" rel="noopener">sponsor.ajay.app</a>, licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>.</p>
-      <button type="button" class="btn primary" data-close>Close</button>
+      <p class="help" data-i18n-html="about.credit">Uses SponsorBlock data from <a href="https://sponsor.ajay.app/" target="_blank" rel="noopener">sponsor.ajay.app</a>, licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>.</p>
+      <button data-i18n="close" type="button" class="btn primary" data-close>Close</button>
     </div>
   </dialog>
 
   <dialog id="settings" class="padless" aria-labelledby="settings-title">
     <div class="about">
-      <h2 id="settings-title" tabindex="-1" autofocus>Settings</h2>
+      <h2 data-i18n="settings" id="settings-title" tabindex="-1" autofocus>Settings</h2>
+      <div class="field"><label for="lang" data-i18n="language">Language</label><select id="lang"></select></div>
       <fieldset class="appearance">
-        <legend>Appearance</legend>
+        <legend data-i18n="scheme">Appearance</legend>
         <div class="segmented" id="scheme">
-          <label><input type="radio" name="scheme" value="light dark"><span>System</span></label>
-          <label><input type="radio" name="scheme" value="light"><span>Light</span></label>
-          <label><input type="radio" name="scheme" value="dark"><span>Dark</span></label>
+          <label><input type="radio" name="scheme" value="light dark"><span data-i18n="scheme.system">System</span></label>
+          <label><input type="radio" name="scheme" value="light"><span data-i18n="scheme.light">Light</span></label>
+          <label><input type="radio" name="scheme" value="dark"><span data-i18n="scheme.dark">Dark</span></label>
         </div>
       </fieldset>
-      <button type="button" class="btn primary" data-close>Done</button>
+      <button type="button" class="btn" id="install" data-i18n="install" hidden>Install app</button>
+      <p class="help" id="install-tip" hidden><span data-i18n="install.tip1">To install, tap Share</span> <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1.15em;height:1.15em;vertical-align:-0.2em"><path d="M12 3v12M8 7l4-4 4 4M8 10H6.5A1.5 1.5 0 0 0 5 11.5v8A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-8a1.5 1.5 0 0 0-1.5-1.5H16"/></svg><span data-i18n="install.tip2">, then “Add to Home Screen”.</span></p>
+      <button data-i18n="done" type="button" class="btn primary" data-close>Done</button>
     </div>
   </dialog>
 
   <dialog id="genre-dialog" aria-labelledby="genre-dialog-title">
     <form id="genre-form" novalidate>
-      <h2 id="genre-dialog-title">Add a genre</h2>
-      <div class="field"><label for="new-name">Name</label><input id="new-name" autocomplete="off" maxlength="40"></div>
-      <div class="field"><label for="new-links">YouTube links</label>
+      <h2 data-i18n="new" id="genre-dialog-title">Add a genre</h2>
+      <div class="field"><label data-i18n="new.name" for="new-name">Name</label><input id="new-name" autocomplete="off" maxlength="40"></div>
+      <div class="field"><label data-i18n="new.links" for="new-links">YouTube links</label>
         <textarea id="new-links" rows="5" spellcheck="false" autocapitalize="none" aria-describedby="links-help genre-form-error"></textarea>
-        <p class="help" id="links-help">One playlist link, or song links one per line. Playlists must be public or unlisted.</p></div>
+        <p data-i18n="new.help" class="help" id="links-help">One playlist link, or song links one per line. Playlists must be public or unlisted.</p></div>
       <p class="error" id="genre-form-error" role="alert"></p>
-      <div class="pair"><button type="submit" class="btn primary">Save genre</button><button type="button" class="btn" id="genre-cancel">Cancel</button></div>
+      <div class="pair"><button data-i18n="new.save" type="submit" class="btn primary">Save genre</button><button data-i18n="cancel" type="button" class="btn" id="genre-cancel">Cancel</button></div>
     </form>
   </dialog>
 
-  <footer>© 2026 Marc Cohen · Songs play from YouTube, which may show ads. <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube terms</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google privacy policy</a></footer>
+  <footer><span translate="no">© 2026 Marc Cohen</span> · <span data-i18n="foot.youtube">Songs play from YouTube, which may show ads.</span> <a data-i18n="foot.terms" href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube terms</a> · <a data-i18n="foot.google" href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google privacy policy</a></footer>
 </body>
 </html>

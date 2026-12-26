@@ -1,6 +1,7 @@
 // Hearing whether this tab is making a sound, so that silence isn't counted.
 // A page can't read the sound of a YouTube video, so the host shares the tab with
 // itself. Only the loudness is measured: nothing is recorded or sent anywhere.
+import { t } from './i18n.js';
 
 const QUIET = -50; // dB below full volume that counts as silence
 const HOLD = 250;  // ms: the short gaps between notes are still music
@@ -22,7 +23,7 @@ export class Listener {
     const [sound] = stream.getAudioTracks();
     if (!sound) {
       for (const track of stream.getTracks()) track.stop();
-      throw new Error('The tab was shared without its sound. Try again with “Also share tab audio” switched on.');
+      throw new Error(t('silence.mute'));
     }
     this.#stream = stream;
     for (const track of stream.getTracks()) track.addEventListener('ended', () => { this.stop(); onEnd(); });
