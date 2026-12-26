@@ -1,6 +1,6 @@
-// Local preview with search: serves mco.dev/apps/proto on http://localhost:4176 and
+// Local preview with search: serves mco.dev/apps on http://localhost:4176 and
 // answers /api/songs with mco.dev's Netlify function, which lives three folders up
-// when this repo is checked out as mco.dev's apps/proto/snippet submodule.
+// when this repo is checked out as mco.dev's apps/snippet submodule.
 //   YOUTUBE_API_KEY=... node dev.mjs        then open http://localhost:4176/snippet/
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const root = join(here, '..');
-const { default: songs } = await import(join(here, '../../../netlify/functions/songs.mjs'));
+const { default: songs } = await import(join(here, '../../netlify/functions/songs.mjs'));
 const PORT = Number(process.env.PORT ?? 4176);
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg' };
 

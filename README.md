@@ -1,4 +1,4 @@
-# Snippet (prototype)
+# Snippet
 
 A song-guessing game. The host picks a genre and a number of songs, then plays the first second or two of
 each one. If nobody can name it, the host plays a little more until they can. The results show how many
